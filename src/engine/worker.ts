@@ -1,4 +1,5 @@
 import { Tolls } from './graph.ts'
+import { roundTrip } from './bill.ts'
 import { decodeNetwork, landmasses, toGraph } from './network.ts'
 import { cutPieces, timesAlong, type Cut } from './pieces.ts'
 import { MAX_BUDGET, MAX_HOURS, type Request, type Response } from './protocol.ts'
@@ -123,7 +124,7 @@ function sendArrivals(
     minutes: Float32Array.from(toSites, (i) =>
       i < 0 ? Infinity : labels.time[i] / TICKS_PER_MINUTE,
     ),
-    pesos: Float32Array.from(toSites, (i) => (i < 0 ? Infinity : 2 * costOf(i))),
+    pesos: Float32Array.from(toSites, (i) => (i < 0 ? Infinity : roundTrip(costOf(i)))),
     ferry: Uint8Array.from(siteNodes, (node) => (landOf[origin] !== landOf[node] ? 1 : 0)),
   }
   post({ type: 'arrivals', fresh, times, places, took, labels: labels.count }, [

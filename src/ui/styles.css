@@ -136,11 +136,13 @@ h1 {
 .town input {
   display: block;
   width: 100%;
-  padding: 0 0 4px;
+  padding: 0 32px 4px 0;
   border: 0;
   border-bottom: 2px solid rgb(255 255 255 / 0.45);
   border-radius: 0;
-  background: none;
+  /* It reads as a title, and this says that it can be changed. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 40% / 22px;
   font-size: 30px;
   font-weight: 800;
   line-height: 1.15;
@@ -156,6 +158,7 @@ h1 {
 .town input:focus {
   outline: none;
   border-color: var(--sun);
+  background-image: none;
 }
 
 .town ul {
@@ -270,6 +273,10 @@ input[type='range'].hours::-moz-range-track {
   font-size: 14px;
 }
 
+.car[open] {
+  padding-bottom: 6px;
+}
+
 .car summary {
   padding: 4px 0;
   cursor: pointer;
@@ -359,7 +366,7 @@ input[type='range'].hours::-moz-range-track {
   padding: 3px 10px 3px 5px;
   border: 0;
   border-radius: 8px;
-  background: none;
+  background: var(--land);
   font-size: 14px;
   font-weight: 600;
 }
@@ -592,6 +599,7 @@ figcaption {
 }
 
 .about {
+  text-wrap: balance;
   margin: 8px 0 0;
 }
 
@@ -746,6 +754,12 @@ footer p {
   margin: 0 0 8px;
 }
 
+footer p:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
 /* Map furniture ----------------------------------------------------------------------------- */
 
 .maplibregl-ctrl-group {
@@ -844,7 +858,7 @@ footer p {
 
   .dials {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 2fr 3fr;
     gap: 18px;
   }
 
@@ -856,6 +870,7 @@ footer p {
   }
 
   .dial strong {
+    display: block;
     line-height: 1.2;
   }
 

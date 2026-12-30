@@ -24,8 +24,11 @@ good that day.
   roads matter, and packs those.
 - **The price of a toll depends on how you got there.** Flat prices, tickets from where you got on, and
   refunds for leaving early, at 1,111 toll plazas. In the [check against INEGI's
-  list](docs/accuracy.md), 94% of the 698 prices that the network covers come out to the cent, and
-  the page explains the rest.
+  list](docs/accuracy.md), 94% of the 698 prices that the network covers come out to the cent. Of
+  the other 41, 26 are exits on the wrong side of the road and 15 are still unexplained.
+- **It found a shortcut that does not exist.** Near the booth of Tepotzotlán, INEGI draws a village
+  street that opens straight onto the toll road, so the search went through the village to skip the
+  toll. Now a build step looks around every booth and closes the ways in that exist only on paper.
 - **The sliders do not search again.** The hours slider is one number in a shader. The budget slider
   goes over the routes already found, in a background thread, in under 0.2 seconds.
 
@@ -84,7 +87,7 @@ the page of each place.
 
 The pictures on this page show photos of
 [Teotihuacán](https://commons.wikimedia.org/wiki/File:ZA77_Teotihuac%C3%A1n_edo_de_mex_Herberto_de_la_rosa.jpg) by Hdlrosa ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)),
-[Acapulco](https://commons.wikimedia.org/wiki/File:Acapulco_Collage_2013.jpg) by Mitrush (montage) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)),
+[Acapulco](https://commons.wikimedia.org/wiki/File:La_Quebrada_in_Acapulco%2C_Mexico.jpg) by Nam from D-Block, USA ([CC BY 2.0](https://creativecommons.org/licenses/by/2.0)),
 [Iztaccíhuatl](https://commons.wikimedia.org/wiki/File:Mujerdormida_2018_1544.jpg) by Cvmontuy ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)),
 [Pico de Orizaba](https://commons.wikimedia.org/wiki/File:Pico_de_Orizaba_desde_Hidalgo%2C_Puebla.jpg) by México en Fotos ([CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)) and
 [Taxco](https://commons.wikimedia.org/wiki/File:Santa_Prisca_en_medio_de_Taxco.JPG) by María Quezada Aranda ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)).

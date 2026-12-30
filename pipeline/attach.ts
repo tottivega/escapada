@@ -373,7 +373,7 @@ if (import.meta.main) {
   console.log(`${doors.length} ways around a booth closed`)
 
   const keys = new Set(places.map((s) => s.key))
-  const lost = [edits.DESCRIPTIONS, edits.NAMES, edits.CATEGORIES, edits.BY_BOAT]
+  const lost = [edits.DESCRIPTIONS, edits.NAMES, edits.CATEGORIES, edits.BY_BOAT, edits.PHOTOS]
     .flatMap(Object.keys)
     .filter((key) => !keys.has(key))
   if (lost.length) console.warn(`corrections for places that are not there: ${lost.join()}`)

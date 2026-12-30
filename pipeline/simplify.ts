@@ -26,7 +26,7 @@ import { driveTime, loadRoads } from './network.ts'
 import { loadAttachments } from './routable.ts'
 import { tidyAuthor, tidyBooth, usefulWords } from './sights.ts'
 import { HERITAGE_CITIES, MAGIC_TOWNS } from './towns.ts'
-import { CITIES, CITY_WORDS, DESCRIPTIONS } from './edits.ts'
+import { CITIES, CITY_WORDS, DESCRIPTIONS, PHOTOS } from './edits.ts'
 import { readPrices } from './prices.ts'
 import { findTicketRoads } from './tickets.ts'
 
@@ -298,12 +298,13 @@ function tellStories() {
     sites.flatMap(({ key, story }) => {
       const title = titleOf(key)
       if (!story) return title ? [[key, [null, ...title, '']]] : []
-      const { photo, article } = story
+      const { article } = story
+      const photo = key in PHOTOS ? PHOTOS[key] : story.photo
       const [es, en] = title ?? [usefulWords(story.es, 'es'), usefulWords(story.en, 'en')]
-      const isPhoto = /\.(jpe?g|png)$/i.test(photo) && !/^logo\b/i.test(photo)
+      const isPhoto = photo && /\.(jpe?g|png)$/i.test(photo) && !/^logo\b/i.test(photo)
       const credit = isPhoto ? credits[photo] : null
       // Commons files each photo under the start of its name's MD5.
-      const file = photo.replaceAll(' ', '_')
+      const file = (photo ?? '').replaceAll(' ', '_')
       const folder = createHash('md5').update(file).digest('hex').slice(0, 2)
       const picture = credit ? [file, folder, tidyAuthor(credit.author), credit.license] : null
       return [[key, [picture, es ?? '', en ?? '', article ?? '']]]

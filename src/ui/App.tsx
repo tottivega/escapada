@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { loadPlaces, loadStories, type Site, type Stories, type Town } from '../data/load.ts'
 import type { Category } from '../data/places.ts'
 import { suggest } from '../data/suggest.ts'
+import { billOf } from '../engine/bill.ts'
 import { Engine } from '../engine/client.ts'
 import {
   MAX_BUDGET,
@@ -268,7 +269,7 @@ export function App() {
 
   useEffect(() => {
     if (!options) return
-    const affordable = (o: RouteOption) => 2 * (o.toll + o.fuel) <= latestBudget.current
+    const affordable = (o: RouteOption) => billOf(o).roundTrip <= latestBudget.current
     const old = wanted.current
     const same = options.findIndex((o) => old && o.minutes === old.minutes && o.km === old.km)
     setPicked(same >= 0 ? same : Math.max(0, options.findIndex(affordable)))
@@ -395,7 +396,7 @@ export function App() {
           <p>{t.caveat}</p>
           <p>{t.sources}</p>
           <p>
-            <a href={`${import.meta.env.BASE_URL}estado.html`}>{t.status}</a> ·{' '}
+            <a href={`${import.meta.env.BASE_URL}estado.html`}>{t.status}</a>
             <a href="https://github.com/tottivega/escapada">{t.code}</a>
           </p>
         </footer>

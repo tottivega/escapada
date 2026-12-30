@@ -67,6 +67,21 @@ export const MISSING: {
   lat: number
 }[] = [{ key: 'e1', name: 'Cenote Ik Kil', category: 'water', lon: -88.5506, lat: 20.6608 }]
 
+/** Collages of a city turn to mush in a small picture, so these use one of its landmarks instead. */
+export const PHOTOS: Record<string, string | null> = {
+  t170200001: 'Ex Convento Dominico Siglo XVI.jpg', // Tepoztlán
+  t040020001: 'Campeche6.jpg', // Campeche
+  t120010001: 'La Quebrada in Acapulco, Mexico.jpg', // Acapulco
+  t140670001: 'Puerto Vallarta cathedral 1.jpg', // Puerto Vallarta
+  t170070001: 'Cuernavaca Palacio Cortes.JPG', // Cuernavaca
+  t230050001: 'Skyline cancun mexico. (24209557802).jpg', // Cancún
+  t240280001: 'Metropolitan Cathedral - San Luis Potosi - Mexico (32486136258).jpg', // San Luis Potosí
+  t310500001: 'Merida-cathedral.jpg', // Mérida
+  t080190001: 'ChihuahuaCathFacade1.jpg', // Chihuahua
+  t060020001: 'Catedral de Colima.jpg', // Colima
+  i8800: null, // Another butterfly sanctuary, by the sign in the photo
+}
+
 type Words = [es: string, en: string]
 export const DESCRIPTIONS: Record<string, Words> = {
   e1: [

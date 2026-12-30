@@ -1,3 +1,4 @@
+import { billOf } from '../engine/bill.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { TownForecast } from '../data/forecast.ts'
 import { sicPage, type Site, type Story, type Town } from '../data/load.ts'
@@ -75,7 +76,7 @@ export function Detail(p: Props) {
       )}
 
       {site.beyond > 0 && options && options.length > 0 && (
-        <p className="about">{(site.boat ? t.boat : t.beyond)(site.beyond)}</p>
+        <p className="muted">{(site.boat ? t.boat : t.beyond)(site.beyond)}</p>
       )}
 
       {/* One thing to do next. The rest is further reading. */}
@@ -135,8 +136,6 @@ function directions(from: Town, to: Site, way?: RouteOption) {
   return `https://www.google.com/maps/dir/?${q}`
 }
 
-const roundTrip = (way: RouteOption) => 2 * (way.toll + way.fuel)
-
 interface TripProps {
   t: Text
   title: string
@@ -164,14 +163,14 @@ function Trip({ t, title, ways, picked, onPick, budget }: TripProps) {
             <strong>{duration(way.minutes)}</strong>
             <span>
               {label(i)}
-              {roundTrip(way) > budget && (
+              {billOf(way).roundTrip > budget && (
                 <small>
                   {label(i) && ', '}
                   {t.overBudget}
                 </small>
               )}
             </span>
-            <b>{pesos(roundTrip(way))}</b>
+            <b>{pesos(billOf(way).roundTrip)}</b>
           </button>
         ))}
       </div>
@@ -186,6 +185,7 @@ function Trip({ t, title, ways, picked, onPick, budget }: TripProps) {
 }
 
 function Bill({ t, way }: { t: Text; way: RouteOption }) {
+  const bill = billOf(way)
   return (
     <>
       <table className="receipt">
@@ -196,7 +196,7 @@ function Bill({ t, way }: { t: Text; way: RouteOption }) {
                 {plaza.name || t.booth}
                 {plaza.price < 0 && ` (${t.refund})`}
               </td>
-              <td>{pesos(plaza.price)}</td>
+              <td>{pesos(bill.tolls[i])}</td>
             </tr>
           ))}
           {way.plazas.length === 0 && (
@@ -207,17 +207,17 @@ function Bill({ t, way }: { t: Text; way: RouteOption }) {
           )}
           <tr>
             <td>{t.fuel(number(way.km))}</td>
-            <td>{pesos(way.fuel)}</td>
+            <td>{pesos(bill.fuel)}</td>
           </tr>
         </tbody>
         <tfoot>
           <tr>
             <td>{t.oneWayTotal}</td>
-            <td>{pesos(way.toll + way.fuel)}</td>
+            <td>{pesos(bill.oneWay)}</td>
           </tr>
           <tr className="total">
             <td>{t.roundTripTotal}</td>
-            <td>{pesos(roundTrip(way))}</td>
+            <td>{pesos(bill.roundTrip)}</td>
           </tr>
         </tfoot>
       </table>

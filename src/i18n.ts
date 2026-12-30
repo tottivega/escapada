@@ -45,7 +45,7 @@ const es = {
   plusBoat: 'más la lancha',
   boat: (km: number) =>
     `La carretera termina a ${km} km. El resto es en lancha, y no está en la cuenta.`,
-  beyond: (km: number) => `La carretera más cercana queda a ${km} km en línea recta.`,
+  beyond: (km: number) => `El camino te deja a ${km} km del lugar, en línea recta.`,
   noMap: 'No se pudo dibujar el mapa. La lista sí funciona.',
   slowMap: 'El mapa está tardando. La lista ya funciona.',
   weather: 'Clima',
@@ -127,7 +127,7 @@ const en: typeof es = {
   plusFerry: 'plus the ferry',
   plusBoat: 'plus a boat',
   boat: (km) => `The road ends ${km} km away. The rest is by boat, and it is not in the bill.`,
-  beyond: (km) => `The closest road is ${km} km away in a straight line.`,
+  beyond: (km) => `The road leaves you ${km} km from the place, in a straight line.`,
   noMap: 'The map could not be drawn. The list still works.',
   slowMap: 'The map is taking a while. The list already works.',
   weather: 'Weather',
