@@ -1,5 +1,6 @@
 import { ByteReader, ByteWriter } from './bytes.ts'
 import type { Graph } from './graph.ts'
+import { splitTurns } from './turns.ts'
 
 /**
  * The simplified road network, as shipped to the browser. A link is a stretch of road between two
@@ -128,72 +129,39 @@ export interface RoutableGraph extends Graph {
   arcLink: Uint32Array
 }
 
-/**
- * Turns links into a graph to search.
- *
- * Banned turns are applied by splitting nodes. If turning from road A into road B is forbidden, A is
- * rerouted to a copy of the junction whose exits are the same minus B. The search then respects the
- * ban without knowing that bans exist.
- */
+/** Turns links into a graph to search, with forbidden turns applied. */
 export function toGraph(n: Network): RoutableGraph {
-  const banned = new Map<number, Set<number>>()
-  for (let i = 0; i < n.bans.length; i += 2) {
-    const exits = banned.get(n.bans[i])
-    if (exits) exits.add(n.bans[i + 1])
-    else banned.set(n.bans[i], new Set([n.bans[i + 1]]))
-  }
   const endOf = (way: number) => (way & 1 ? n.a[way >> 1] : n.b[way >> 1])
-
-  const exitsOf: number[] = new Array(n.nodeCount).fill(0)
-  for (let i = 0; i < n.linkCount; i++) {
-    exitsOf[n.a[i]]++
-    if (!(n.flags[i] & ONE_WAY)) exitsOf[n.b[i]]++
-  }
-  const nodeCount = n.nodeCount + banned.size
-  const alias = new Uint32Array(nodeCount)
-  for (let i = 0; i < n.nodeCount; i++) alias[i] = i
-
   const first = new Uint32Array(n.nodeCount + 1)
-  for (let i = 0; i < n.nodeCount; i++) first[i + 1] = first[i] + exitsOf[i]
+  for (let i = 0; i < n.linkCount; i++) {
+    first[n.a[i] + 1]++
+    if (!(n.flags[i] & ONE_WAY)) first[n.b[i] + 1]++
+  }
+  for (let i = 0; i < n.nodeCount; i++) first[i + 1] += first[i]
   const cursor = first.slice()
-  const ways: number[] = new Array(first[n.nodeCount])
+  const ways = new Uint32Array(first[n.nodeCount])
   for (let i = 0; i < n.linkCount; i++) {
     ways[cursor[n.a[i]]++] = i * 2
     if (!(n.flags[i] & ONE_WAY)) ways[cursor[n.b[i]]++] = i * 2 + 1
   }
-
-  const firstArc = new Uint32Array(nodeCount + 1)
-  firstArc.set(first)
-  const copyFor = new Map<number, number>()
-  let copy = n.nodeCount
-  for (const [way, exits] of banned) {
-    const node = endOf(way)
-    copyFor.set(way, copy)
-    alias[copy] = node
-    for (let k = first[node]; k < first[node + 1]; k++) if (!exits.has(ways[k])) ways.push(ways[k])
-    firstArc[++copy] = ways.length
-  }
-
-  const count = ways.length
-  const graph: RoutableGraph = {
+  const bans = Array.from({ length: n.bans.length / 2 }, (_, i): [number, number] => [
+    n.bans[i * 2],
+    n.bans[i * 2 + 1],
+  ])
+  const { nodeCount, head, way, alias, ...split } = splitTurns(
+    { nodeCount: n.nodeCount, first, head: Uint32Array.from(ways, endOf), way: ways },
+    bans,
+    endOf,
+  )
+  return {
     nodeCount,
-    firstArc,
-    arcHead: new Uint32Array(count),
-    arcTime: new Uint32Array(count),
-    arcMeters: new Uint32Array(count),
-    arcTicket: new Uint8Array(count),
-    arcPlaza: new Uint16Array(count),
-    arcLink: Uint32Array.from(ways),
+    firstArc: split.first,
+    arcHead: head,
+    arcTime: Uint32Array.from(way, (w) => n.time[w >> 1]),
+    arcMeters: Uint32Array.from(way, (w) => n.meters[w >> 1]),
+    arcTicket: Uint8Array.from(way, (w) => (n.flags[w >> 1] & TICKET ? 1 : 0)),
+    arcPlaza: Uint16Array.from(way, (w) => n.plaza[w >> 1]),
+    arcLink: way,
     alias,
   }
-  for (let k = 0; k < count; k++) {
-    const way = ways[k]
-    const link = way >> 1
-    graph.arcHead[k] = copyFor.get(way) ?? endOf(way)
-    graph.arcTime[k] = n.time[link]
-    graph.arcMeters[k] = n.meters[link]
-    graph.arcTicket[k] = n.flags[link] & TICKET ? 1 : 0
-    graph.arcPlaza[k] = n.plaza[link]
-  }
-  return graph
 }

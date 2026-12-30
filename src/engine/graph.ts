@@ -34,26 +34,37 @@ export interface Tariff {
  * - closed: a ticket at the entrance, and a price at the exit that depends on it.
  * - mixed: both, sometimes with a refund for drivers who paid the full road and left early.
  *
- * They all reduce to one rule: a plaza charges the price for the ticket the driver holds, or its
- * flat price if there is none.
+ * They all reduce to one rule: a plaza charges the price for the ticket the driver holds, or its flat
+ * price. Where there is no flat price, whoever shows no valid ticket pays for the longest distance.
  */
 export class Tolls {
   private byTicket = new Map<number, number>()
   private flat = new Map<number, number>()
-  private handsOut: Set<number>
-  private collects: Set<number>
+  /** The highest price by ticket at each plaza. */
+  private longest = new Map<number, number>()
+  /** For each plaza that hands out tickets, the plazas that list a price for them. */
+  private goodAt = new Map<number, Set<number>>()
+  private replaces = new Map<number, boolean>()
+  /** Small consecutive numbers for the plazas that hand out tickets, for use as an index. */
+  readonly kindOf = new Uint16Array(65536)
+  ticketKinds = 0
   /** The most any plaza gives back. */
   readonly largestRefund: number
 
-  constructor(tariffs: Tariff[], exits: Iterable<number> = []) {
-    this.handsOut = new Set()
-    this.collects = new Set(exits)
+  constructor(tariffs: Tariff[]) {
     this.largestRefund = tariffs.reduce((most, t) => Math.max(most, -t.car), 0)
     for (const { plaza, entry, car } of tariffs) {
-      if (plaza === entry) this.flat.set(plaza, car)
+      if (plaza === entry) {
+        this.flat.set(plaza, car)
+        continue
+      }
+      this.byTicket.set(plaza * 65536 + entry, car)
+      this.longest.set(plaza, Math.max(car, this.longest.get(plaza) ?? 0))
+      const good = this.goodAt.get(entry)
+      if (good) good.add(plaza)
       else {
-        this.byTicket.set(plaza * 65536 + entry, car)
-        this.handsOut.add(entry)
+        this.goodAt.set(entry, new Set([plaza]))
+        this.kindOf[entry] = this.ticketKinds++
       }
     }
   }
@@ -63,12 +74,26 @@ export class Tolls {
       const price = this.byTicket.get(plaza * 65536 + ticket)
       if (price !== undefined) return price
     }
-    return this.flat.get(plaza) ?? 0
+    return this.flat.get(plaza) ?? this.longest.get(plaza) ?? 0
   }
 
-  /** The ticket a driver holds after passing a plaza. 0 is none. */
+  /**
+   * The ticket a driver holds after passing a plaza. 0 is none. Some roads have several entrances in a
+   * row. If any exit takes both tickets, they belong to the same road, and where the trip began is
+   * what counts. Whoever gets a refund hands the ticket in, or driving in circles would pay.
+   */
   ticketAfter(plaza: number, ticket: number): number {
-    if (this.handsOut.has(plaza)) return plaza
-    return this.collects.has(plaza) ? 0 : ticket
+    if (this.price(plaza, ticket) < 0) return 0
+    const offered = this.goodAt.get(plaza)
+    if (!offered) return ticket
+    if (ticket === 0) return plaza
+    const pair = plaza * 65536 + ticket
+    let replace = this.replaces.get(pair)
+    if (replace === undefined) {
+      const held = this.goodAt.get(ticket)!
+      replace = ![...offered].some((exit) => held.has(exit))
+      this.replaces.set(pair, replace)
+    }
+    return replace ? plaza : ticket
   }
 }

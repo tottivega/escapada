@@ -37,7 +37,13 @@ is not a property of the road, which is what most routing algorithms assume.
 
 Here the ticket is part of the state: arriving somewhere holding a ticket from Tepotzotlán is not the
 same as arriving with one from Palmillas, and they are only compared with their own kind. The ticket
-is forgotten as soon as the driver leaves the toll road.
+is forgotten when the driver leaves the toll road, and handed in for a refund. A driver without a
+valid ticket pays for the longest distance, as in real life. Without those last two rules, the search
+finds that it can drive in circles collecting refunds, or skip a toll by leaving for one block.
+
+"The toll road" is harder to tell than it sounds, because INEGI forgot to mark a few stretches in the
+middle of some. So [`tickets.ts`](../pipeline/tickets.ts) drives from every entrance to every exit
+that lists a price for it, and marks the short gaps it crosses on the way.
 [The tests](../tests/search.test.ts) compare the search with brute force on 200 random networks that
 mix all of these.
 
@@ -59,18 +65,19 @@ link, straightens bends that would not be visible, sorts junctions along a Hilbe
 neighbors get similar numbers, and writes everything as differences between consecutive values. The
 result is 2.5 MB.
 
-Forbidden turns survive all of this. They are applied by giving the junction a twin without the
-forbidden exit, so the search does not even know that they exist.
+Forbidden turns survive this if they involve two roads. The 9% that span three or more are left out.
+They are applied by giving the junction a [twin without the forbidden exit](../src/engine/turns.ts),
+so the search does not even know that they exist.
 
 [How much accuracy this costs](accuracy.md) has the numbers.
 
 ## 4. Drawing half a million pieces
 
 The map draws the roads itself, with one [WebGL layer](../src/map/roads-layer.ts) on top of MapLibre.
-Every straight piece of road is one instance of a rectangle: 551,339 of them.
+Every straight piece of road is one instance of a rectangle: 551,329 of them.
 
 - From far away it draws a second copy without the bends that are smaller than a pixel, which leaves
-  212,223 pieces.
+  212,221 pieces.
 - Up close it skips what is off screen. The Hilbert order pays off again here: consecutive pieces are
   neighbors, so a box around each block of 1,024 is enough to tell.
 
@@ -92,5 +99,6 @@ Everything comes from free public services, some of them fragile.
 - The [downloader](../pipeline/fetch.ts) asks for one thing at a time, pauses in between, never
   downloads the same thing twice, and stops at the first refusal.
 - Visitors never touch the weather service. A [small function](../api/weather.ts) asks once, and the
-  CDN keeps the answer for three hours. If the service is down, the map works without weather.
+  CDN keeps the answer for three hours. If the service goes down, the CDN keeps sending the last
+  answer for a day, and after that the map works without weather.
 - The [daily check](../monitor/check.ts) of public services sends one small request to each.

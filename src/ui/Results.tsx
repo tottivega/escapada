@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { DayForecast } from '../data/forecast.ts'
 import type { Photo, Site, Stories } from '../data/load.ts'
-import type { Category } from '../data/places.ts'
+import { CATEGORIES, type Category } from '../data/places.ts'
 import { duration, number, pesos, type Language, type Text } from '../i18n.ts'
 import { Pictogram } from './icons.tsx'
 
@@ -18,12 +18,11 @@ interface Props {
   minutes: Float32Array
   costs: Float32Array
   kinds: ReadonlySet<Category>
-  available: readonly Category[]
   onKind(kind: Category): void
   onAllKinds(): void
   days: string[]
-  day: number
-  onDay(day: number): void
+  day?: string
+  onDay(day: string): void
   weatherDown: boolean
   skyAt(site: number): DayForecast | undefined
   onChoose(site: number): void
@@ -49,7 +48,7 @@ export function Results(p: Props) {
         <button aria-pressed={p.kinds.size === 0} onClick={p.onAllKinds}>
           {t.all}
         </button>
-        {p.available.map((kind) => (
+        {CATEGORIES.map((kind) => (
           <button key={kind} aria-pressed={p.kinds.has(kind)} onClick={() => p.onKind(kind)}>
             <Pictogram kind={kind} />
             {t.categories[kind]}
@@ -66,8 +65,8 @@ export function Results(p: Props) {
         </h2>
         {p.days.length > 0 && (
           <div className="days" role="group" aria-label={t.day}>
-            {p.days.map((date, i) => (
-              <button key={date} aria-pressed={i === p.day} onClick={() => p.onDay(i)}>
+            {p.days.map((date) => (
+              <button key={date} aria-pressed={date === p.day} onClick={() => p.onDay(date)}>
                 {dayName(date, p.language, t)}
               </button>
             ))}

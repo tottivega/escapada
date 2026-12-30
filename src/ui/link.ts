@@ -60,7 +60,12 @@ export function writeLink(state: LinkState) {
   pending = window.setTimeout(() => {
     // Opening a place is a step the back button can undo. Everything else is not worth one.
     const opens = state.site && !new URLSearchParams(location.search).has('lugar')
-    if (opens) history.pushState(null, '', `?${q}`)
-    else history.replaceState(null, '', `?${q}`)
+    if (opens) history.pushState({ opened: true }, '', `?${q}`)
+    else history.replaceState(history.state, '', `?${q}`)
   }, 250)
+}
+
+/** Goes back to the list. Without this, the back button would have to be pressed twice. */
+export function leavePlace() {
+  if (history.state?.opened) history.back()
 }

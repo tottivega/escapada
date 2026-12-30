@@ -23,6 +23,7 @@ import { KINDS } from './kinds.ts'
 import { loadColumns } from './columns.ts'
 import { driveTime, loadRoads } from './network.ts'
 import { loadAttachments } from './routable.ts'
+import { findTicketRoads } from './tickets.ts'
 
 const OUT = new URL('../public/data/', import.meta.url)
 /** Bends that move the line less than this are cut. In hundred-thousandths of a degree, so 60 m. */
@@ -53,7 +54,7 @@ interface Link {
 
 const plazaIndex = new Map(extras.plazas.map((p, i) => [p.id, i + 1]))
 const plazaOn = new Map(extras.plazas.map((p) => [p.road, plazaIndex.get(p.id)!]))
-const ticketRoads = findTicketRoads()
+const ticketRoads = findTicketRoads(roads, used, extras)
 
 let links: (Link | null)[] = []
 for (let i = 0; i < used.length; i++) {
@@ -80,61 +81,6 @@ for (let i = 0; i < used.length; i++) {
   })
 }
 console.log(`roads used: ${links.length}`)
-
-/**
- * Roads where a toll ticket stays good: toll roads, ramps, and the few ordinary streets that join a
- * toll road to one of its plazas.
- */
-function findTicketRoads(): Set<number> {
-  const result = new Set<number>()
-  const into = new Map<number, number[]>()
-  const outOf = new Map<number, number[]>()
-  const add = (map: Map<number, number[]>, node: number, road: number) => {
-    const list = map.get(node)
-    if (list) list.push(road)
-    else map.set(node, [road])
-  }
-  for (let i = 0; i < used.length; i++) {
-    if (!used[i]) continue
-    if (roads.toll[i] || roads.kind[i] === RAMP || plazaOn.has(i)) result.add(i)
-    add(outOf, roads.from[i], i)
-    add(into, roads.to[i], i)
-    if (!roads.oneWay[i]) {
-      add(outOf, roads.to[i], i)
-      add(into, roads.from[i], i)
-    }
-  }
-  for (const plaza of extras.plazas) {
-    if (plaza.type === 'open' || roads.toll[plaza.road] || !used[plaza.road]) continue
-    // Exits are reached from the toll road, entries lead to it.
-    const steps = plaza.type === 'exit' ? into : outOf
-    const cameBy = new Map<number, number>()
-    const start = plaza.type === 'exit' ? roads.from[plaza.road] : roads.to[plaza.road]
-    let ring: [node: number, meters: number][] = [[start, 0]]
-    let found = -1
-    while (ring.length && found < 0) {
-      const nextRing: typeof ring = []
-      for (const [node, meters] of ring)
-        for (const road of steps.get(node) ?? []) {
-          if (roads.toll[road]) {
-            found = node
-            break
-          }
-          const next = roads.from[road] === node ? roads.to[road] : roads.from[road]
-          if (next === start || cameBy.has(next) || meters + roads.meters[road] > 2500) continue
-          cameBy.set(next, road)
-          nextRing.push([next, meters + roads.meters[road]])
-        }
-      ring = nextRing
-    }
-    for (let node = found; node >= 0 && node !== start;) {
-      const road = cameBy.get(node)!
-      result.add(road)
-      node = roads.from[road] === node ? roads.to[road] : roads.from[road]
-    }
-  }
-  return result
-}
 
 // ---------------------------------------------------------------------------------------------
 // Join links end to end wherever a node offers no choice.
@@ -344,7 +290,6 @@ writeFileSync(new URL('network.bin', OUT), packed)
 
 const round = (n: number) => Math.round(n * 1e5) / 1e5
 const spots = <T extends { node: number }>(list: T[]) => list.filter((s) => numberOf.has(s.node))
-const exits = extras.plazas.filter((p) => p.type === 'exit').map((p) => plazaIndex.get(p.id)!)
 
 // Drivers who said at the entrance how far they are going pay there, and the exit lists a price of
 // zero. Moving the charge to the exit gives the same total without having to guess the future.
@@ -353,13 +298,21 @@ const tariffs = extras.tariffs.flatMap((t) => {
   const plaza = plazaIndex.get(t.plaza)
   const entry = plazaIndex.get(t.entry)
   if (!plaza || !entry) return []
+  if (t.car < 0) {
+    // Refunds give back part of what the entrance charged. Where it charged nothing, the only reading
+    // that makes sense is a discount on the flat price.
+    const charged = listed.get(`${t.entry} ${t.entry}`) ?? 0
+    const flat = listed.get(`${t.plaza} ${t.plaza}`) ?? 0
+    if (t.plaza === t.entry) return [[plaza, entry, 0]]
+    return [[plaza, entry, charged >= -t.car ? t.car : Math.max(0, flat + t.car)]]
+  }
   const prepaid = t.car === 0 && t.plaza !== t.entry ? listed.get(`${t.entry} ${t.plaza}`) : 0
   return [[plaza, entry, t.car || prepaid || 0]]
 })
 
 const save = (name: string, value: unknown) =>
   writeFileSync(new URL(name, OUT), JSON.stringify(value))
-save('tolls.json', { plazas: extras.plazas.map((p) => p.name), tariffs, exits })
+save('tolls.json', { plazas: extras.plazas.map((p) => p.name), tariffs })
 const towns = spots(extras.towns)
 const sites = spots(extras.sites)
 /** INEGI does not mark state capitals. People look for Guadalajara, not for its larger suburb. */

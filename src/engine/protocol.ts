@@ -65,7 +65,7 @@ export type Response =
   | { type: 'loaded'; roads: Roads }
   | {
       type: 'arrivals'
-      /** True when an origin changed, not just the budget. */
+      /** True when an origin changed, not just the budget or the car. */
       fresh: boolean
       times: RoadTimes
       places: PlaceArrivals

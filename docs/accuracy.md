@@ -4,7 +4,7 @@ How far to trust the map, what it gets wrong, and how each number was measured.
 
 ## The small network against INEGI's full one
 
-The browser gets 205,329 links instead of 5,367,826 roads. `npm run data:check` drives from 24 towns
+The browser gets 205,318 links instead of 5,367,826 roads. `npm run data:check` drives from 24 towns
 spread over the list to every other town, on both networks, and compares the trips of 30 minutes to 8
 hours:
 
@@ -28,16 +28,35 @@ Getting there took two corrections, and the check found both:
 One town of 4,889 is missing: San Juan Quiahije, in Oaxaca. In INEGI's data, its 7.5 km of roads are not
 connected to the rest of the country.
 
+This check uses one middle price per plaza on both networks, so it says nothing about tickets. The
+next one does.
+
+## Tolls against the official prices
+
+On closed toll roads the price depends on where you got in. `npm run data:check` also drives from
+every entrance to every exit that lists a price for it, and compares what the search charges with what
+INEGI says:
+
+| Of 701 listed prices |     |
+| -------------------- | --: |
+| Exact                | 658 |
+| Charges too much     |  26 |
+| Charges too little   |  17 |
+
+Of the 43 wrong ones, 34 are on one road, Chamapa–Lechería, around the west of Mexico City. Its
+plazas stand in the middle of the road and are entrances for some drivers and exits for others, which
+this model does not have. The worst case there is 137 pesos too little.
+
 ## The 3-peso shortcut
 
-The search drops a slower route unless it saves at least 3 pesos. Without that rule it has to keep 42
-million routes from Mexico City, which takes 18 seconds. With it, 2.8 million and less than one.
+The search drops a slower route unless it saves at least 3 pesos. Without that rule it has to keep 48
+million routes from Mexico City, which takes 21 seconds. With it, 3.3 million and about one second.
 
-What it costs, over 11,238 combinations of budget and sight from Mexico City, Guadalajara and Oaxaca:
+What it costs, over 11,221 combinations of budget and sight from Mexico City, Guadalajara and Oaxaca:
 
 - About 95% of the arrival times are the same to within a minute, and 99% to within 8.
-- The worst one is 42 minutes later.
-- 83 sights (0.7%) go dark, because the only affordable route was within a few pesos of the budget.
+- The worst one is 33 minutes later.
+- 81 sights (0.7%) go dark, because the only affordable route was within a few pesos of the budget.
 
 ## What the map does not know
 

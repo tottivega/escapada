@@ -66,7 +66,6 @@ const es = {
   failed: 'No se pudo cargar el mapa.',
   retry: 'Reintentar',
   searchTook: (labels: string, ms: string) => `${labels} rutas comparadas en ${ms} ms`,
-  hourShort: 'h',
   all: 'Todo',
   categories: {
     town: 'Pueblos mágicos',
@@ -153,7 +152,6 @@ const en: typeof es = {
   failed: 'The map could not load.',
   retry: 'Try again',
   searchTook: (labels, ms) => `${labels} routes compared in ${ms} ms`,
-  hourShort: 'h',
   all: 'All',
   categories: {
     town: 'Magic towns',

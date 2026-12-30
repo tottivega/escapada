@@ -62,13 +62,10 @@ describe('search', () => {
       { from: 2, to: 4, time: 10, meters: 0, toll: true },
       { from: 4, to: 5, time: 10, meters: 0, plaza: 3 },
     ])
-    const tolls = new Tolls(
-      [
-        { plaza: 3, entry: 1, car: 200 },
-        { plaza: 3, entry: 2, car: 50 },
-      ],
-      [3],
-    )
+    const tolls = new Tolls([
+      { plaza: 3, entry: 1, car: 200 },
+      { plaza: 3, entry: 2, car: 50 },
+    ])
     const labels = search(g, tolls, start(0), {
       maxTime: 1000,
       maxMoney: 1000,
@@ -88,13 +85,10 @@ describe('search', () => {
       { from: 0, to: 1, time: 10, meters: 0, toll: true, plaza: 1 },
       { from: 1, to: 2, time: 10, meters: 0, toll: true, plaza: 2 },
     ])
-    const tolls = new Tolls(
-      [
-        { plaza: 1, entry: 1, car: 100 },
-        { plaza: 2, entry: 1, car: -40 },
-      ],
-      [2],
-    )
+    const tolls = new Tolls([
+      { plaza: 1, entry: 1, car: 100 },
+      { plaza: 2, entry: 1, car: -40 },
+    ])
     const labels = search(g, tolls, start(0), {
       maxTime: 100,
       maxMoney: 60,
@@ -103,6 +97,40 @@ describe('search', () => {
     })
     const { time } = arrivals(labels, 3, 60, 0)
     expect([...time]).toEqual([0, UNREACHED, 20])
+  })
+
+  it('charges the longest distance to whoever shows no valid ticket', () => {
+    const tolls = new Tolls([
+      { plaza: 3, entry: 1, car: 200 },
+      { plaza: 3, entry: 2, car: 50 },
+      { plaza: 4, entry: 4, car: 30 },
+    ])
+    expect(tolls.price(3, 2)).toBe(50)
+    expect(tolls.price(3, 0)).toBe(200)
+    expect(tolls.price(3, 9)).toBe(200)
+    expect(tolls.price(4, 1)).toBe(30)
+  })
+
+  it('counts from the first of several entrances to the same road', () => {
+    const tolls = new Tolls([
+      { plaza: 3, entry: 1, car: 200 },
+      { plaza: 3, entry: 2, car: 50 },
+      { plaza: 6, entry: 5, car: 80 },
+    ])
+    expect(tolls.ticketAfter(2, 0)).toBe(2)
+    expect(tolls.ticketAfter(2, 1)).toBe(1)
+    expect(tolls.ticketAfter(5, 1)).toBe(5)
+    expect(tolls.ticketAfter(3, 1)).toBe(1)
+  })
+
+  it('pays each refund once', () => {
+    const tolls = new Tolls([
+      { plaza: 1, entry: 1, car: 100 },
+      { plaza: 2, entry: 1, car: -40 },
+    ])
+    expect(tolls.price(2, 1)).toBe(-40)
+    expect(tolls.ticketAfter(2, 1)).toBe(0)
+    expect(tolls.price(2, 0)).toBe(0)
   })
 
   it('agrees with brute force on random networks', () => {
@@ -131,7 +159,7 @@ describe('search', () => {
         { plaza: 5, entry: 5, car: 30 },
         { plaza: 5, entry: 2, car: -15 },
       ]
-      const tolls = new Tolls(tariffs, [3, 5])
+      const tolls = new Tolls(tariffs)
       const g = build(n, arcs)
       const maxTime = 60
       const maxMoney = 120

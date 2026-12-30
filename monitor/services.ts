@@ -11,8 +11,8 @@ export interface Service {
   used?: boolean
 }
 
-/** Tomorrow's official gazette may not exist yet, so ask for a day that surely does. */
-const LAST_YEAR = `15-01-${new Date().getFullYear()}`
+/** Today's official gazette may not be out yet, so ask for a day that surely has one. */
+const LAST_YEAR = `15-01-${new Date().getFullYear() - 1}`
 
 export const SERVICES: Service[] = [
   {

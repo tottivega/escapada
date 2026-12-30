@@ -22,6 +22,8 @@ export interface MapEvents {
   onTown(index: number): void
 }
 
+type SourceData = Parameters<GeoJSONSource['setData']>[0]
+
 const FONT = ['Overpass Variable']
 const MEXICO: [number, number, number, number] = [-117.4, 14.3, -86.5, 32.9]
 
@@ -47,9 +49,13 @@ export class RoadMap {
   private roads: RoadsLayer | null = null
   private movedByHand = false
   private sites: Site[]
+  private towns: Town[]
   private limit = 0
   private kinds: ReadonlySet<Category> = new Set()
   private minutes: Float32Array | null = null
+  private origins: Town[] = []
+  /** The latest data of every source that changes. */
+  private shown = new Map<string, SourceData>()
 
   static async create(
     container: HTMLElement,
@@ -92,18 +98,19 @@ export class RoadMap {
     )
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
     await new Promise<void>((resolve) => map.once('load', () => resolve()))
-    const result = new RoadMap(map, sites)
-    await result.addPlaces(towns, events)
+    const result = new RoadMap(map, towns, sites)
+    await result.addPlaces(events)
     return result
   }
 
-  private constructor(map: MapLibre, sites: Site[]) {
+  private constructor(map: MapLibre, towns: Town[], sites: Site[]) {
     this.map = map
+    this.towns = towns
     this.sites = sites
   }
 
-  private async addPlaces(towns: Town[], events: MapEvents) {
-    const { map } = this
+  private async addPlaces(events: MapEvents) {
+    const { map, towns } = this
     await Promise.all(
       CATEGORIES.flatMap((kind) => [
         plateImage(kind).then((image) => map.addImage(kind, image, { pixelRatio: 2 })),
@@ -269,6 +276,21 @@ export class RoadMap {
     this.roads = new RoadsLayer(roads)
     this.roads.setLimit(this.limit)
     this.map.addLayer(this.roads, 'route-case')
+    // Phones take the graphics card away from pages in the background. MapLibre brings back what it
+    // knew at that moment, but not this layer, nor anything that changed in between.
+    this.map.on('webglcontextrestored', () => this.map.once('styledata', () => this.restore()))
+  }
+
+  private restore() {
+    if (this.roads && !this.map.getLayer('roads')) this.map.addLayer(this.roads, 'route-case')
+    for (const [source, data] of this.shown) this.show(source, data)
+    this.filterSites()
+    this.hideOriginNames()
+  }
+
+  private show(source: string, data: SourceData) {
+    this.shown.set(source, data)
+    this.map.getSource<GeoJSONSource>(source)?.setData(data)
   }
 
   setTimes(times: RoadTimes, fresh: boolean) {
@@ -290,7 +312,8 @@ export class RoadMap {
   setSites(minutes: Float32Array, order: number[]) {
     this.minutes = minutes
     const rank = new Map(order.map((site, i) => [site, i]))
-    ;(this.map.getSource('sites') as GeoJSONSource).setData(
+    this.show(
+      'sites',
       points(
         this.sites.flatMap((s, i) =>
           Number.isFinite(minutes[i])
@@ -322,15 +345,22 @@ export class RoadMap {
   }
 
   setOrigins(towns: Town[]) {
-    ;(this.map.getSource('origin') as GeoJSONSource).setData(
+    this.show(
+      'origin',
       points(towns.map((t) => ({ at: [t.lon, t.lat], properties: { name: t.name } }))),
     )
-    // Their usual labels would sit under the dots.
-    const names = towns.map((t) => t.name)
+    this.origins = towns
+    this.hideOriginNames()
+  }
+
+  /** Their usual labels would sit under the dots. */
+  private hideOriginNames() {
+    if (!this.map.getLayer('towns')) return
+    const hidden = this.origins.map((town) => this.towns.indexOf(town))
     this.map.setFilter('towns', [
       'all',
       TOWN_FITS,
-      ['!', ['in', ['get', 'name'], ['literal', names]]],
+      ['!', ['in', ['get', 'i'], ['literal', hidden]]],
     ])
   }
 
@@ -347,7 +377,8 @@ export class RoadMap {
   }
 
   choose(site: Site | null) {
-    ;(this.map.getSource('chosen') as GeoJSONSource).setData(
+    this.show(
+      'chosen',
       points(
         site
           ? [{ at: [site.lon, site.lat], properties: { kind: site.category, name: site.name } }]
@@ -358,7 +389,7 @@ export class RoadMap {
   }
 
   showRoutes(paths: [number, number][][], padding?: Padding) {
-    ;(this.map.getSource('route') as GeoJSONSource).setData({
+    this.show('route', {
       type: 'FeatureCollection',
       features: paths.map((coordinates) => ({
         type: 'Feature',

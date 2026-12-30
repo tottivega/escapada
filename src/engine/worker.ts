@@ -43,13 +43,15 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
     else if (data.type === 'sites') siteNodes = data.nodes
     else if (data.type === 'origins') {
       const fuelPerMeter = data.pesosPerKm / 1000
+      const before = trips.map((t) => t.origin)
       // Adding a second town should not search again from the first.
       trips = data.nodes.map(
         (node) =>
           trips.find((t) => t.origin === node && t.fuelPerMeter === fuelPerMeter) ??
           travel(node, fuelPerMeter),
       )
-      sendArrivals(data.budget, true)
+      const moved = String(before) !== String(trips.map((t) => t.origin))
+      sendArrivals(data.budget, moved)
     } else if (data.type === 'budget') sendArrivals(data.budget, false)
     else sendRoutes(data.node, data.budget)
   } catch (error) {
@@ -73,7 +75,6 @@ async function load(request: Extract<Request, { type: 'load' }>) {
       entry,
       car,
     })),
-    tollData.exits,
   )
   near = cutPieces(network)
   far = cutPieces(network, FAR_TOLERANCE)
@@ -105,17 +106,19 @@ function sendArrivals(budget: number, fresh: boolean) {
       fuelPerMeter,
       graph.alias,
     )
-    const reached = Float32Array.from(time, (t) =>
+    const minutes = Float32Array.from(time, (t) =>
       t === UNREACHED ? Infinity : t / TICKS_PER_MINUTE,
     )
+    const spent = Float32Array.from(label, (i) =>
+      i < 0 ? Infinity : labels.toll[i] + labels.meters[i] * fuelPerMeter,
+    )
+    const metersLeft = spent.map((pesos) => (budget / 2 - pesos) / fuelPerMeter)
+    const reach = { minutes, metersLeft }
     return {
-      near: timesAlong(near, network, reached, TICKS_PER_MINUTE),
-      far: timesAlong(far, network, reached, TICKS_PER_MINUTE),
-      minutes: Float32Array.from(siteNodes, (node) => reached[node]),
-      pesos: Float32Array.from(siteNodes, (node) => {
-        const i = label[node]
-        return i < 0 ? Infinity : 2 * (labels.toll[i] + labels.meters[i] * fuelPerMeter)
-      }),
+      near: timesAlong(near, network, reach, TICKS_PER_MINUTE),
+      far: timesAlong(far, network, reach, TICKS_PER_MINUTE),
+      minutes: Float32Array.from(siteNodes, (node) => minutes[node]),
+      pesos: Float32Array.from(siteNodes, (node) => 2 * spent[node]),
     }
   })
   const times = { near: largest(all.map((a) => a.near)), far: largest(all.map((a) => a.far)) }
@@ -141,36 +144,42 @@ function sendRoutes(node: number, budget: number) {
   post({ type: 'routes', node, options: trips.map((trip) => waysTo(trip, node, budget)) })
 }
 
+interface Way {
+  label: number
+  minutes: number
+  /** Pesos, one way. */
+  cost: number
+}
+
 /** Every sensible way to get to a node, from fastest to cheapest. */
 function waysTo(trip: Trip, node: number, budget: number): RouteOption[] {
   const { labels, fuelPerMeter } = trip
-  const options: RouteOption[] = []
+  const options: Way[] = []
   let cheapest = Infinity
   for (let i = 0; i < labels.count; i++) {
     if (graph.alias[labels.node[i]] !== node) continue
-    const money = labels.toll[i] + labels.meters[i] * fuelPerMeter
-    if (money >= cheapest) continue
-    cheapest = money
-    options.push(describe(trip, i))
+    const cost = labels.toll[i] + labels.meters[i] * fuelPerMeter
+    if (cost >= cheapest) continue
+    cheapest = cost
+    options.push({ label: i, cost, minutes: labels.time[i] / TICKS_PER_MINUTE })
   }
-  return worthShowing(options, budget / 2)
+  return worthShowing(options, budget / 2).map((way) => describe(trip, way.label))
 }
 
 /**
  * The search can keep dozens of routes that differ by a few pesos. People choose between a handful:
  * the fastest, the cheapest, the best within budget, and any in between that save real money.
  */
-function worthShowing(options: RouteOption[], budget: number): RouteOption[] {
-  const cost = (o: RouteOption) => o.toll + o.fuel
+function worthShowing(options: Way[], budget: number): Way[] {
   if (options.length <= 1) return options
-  const within = options.find((o) => cost(o) <= budget)
+  const within = options.find((o) => o.cost <= budget)
   const cheapestOne = options[options.length - 1]
   const shown = [options[0]]
   for (const o of options.slice(1)) {
     const last = shown[shown.length - 1]
-    const saves = cost(last) - cost(o)
+    const saves = last.cost - o.cost
     const isKey = o === within || o === cheapestOne
-    if (isKey ? saves >= 5 : saves >= Math.max(40, cost(last) * 0.15)) shown.push(o)
+    if (isKey ? saves >= 5 : saves >= Math.max(40, last.cost * 0.15)) shown.push(o)
   }
   // Nobody pays more to arrive four minutes earlier.
   return shown.filter((o, i) => i === shown.length - 1 || shown[i + 1].minutes - o.minutes >= 5)

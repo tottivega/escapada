@@ -16,10 +16,7 @@ export interface Plaza {
   name: string
   /** Row of the road the plaza stands on. */
   road: number
-  /** How far along that road, 0 to 1. */
-  at: number
   type: 'open' | 'entry' | 'exit'
-  mixed: boolean
   lon: number
   lat: number
 }
@@ -69,14 +66,14 @@ if (import.meta.main) {
   const plazas: Plaza[] = all('select * from plaza_cobro').flatMap((p) => {
     const [[[lon, lat]]] = readGeometry(p.geom)
     const reach = 0.0005
-    let best = { road: -1, at: 0, distance: Infinity }
+    let best = { road: -1, distance: Infinity }
     for (const { id } of nearby.all(lon + reach, lon - reach, lat + reach, lat - reach) as {
       id: number
     }[]) {
       const road = roads.rowOfId[id]
       if (road < 0) continue
-      const found = project(road, lon, lat)
-      if (found.distance < best.distance) best = { road, ...found }
+      const distance = metersTo(road, lon, lat)
+      if (distance < best.distance) best = { road, distance }
     }
     // One plaza stands on a road that is not open yet.
     if (best.road < 0) return []
@@ -85,21 +82,18 @@ if (import.meta.main) {
       id: p.ID_PLAZA,
       name: p.NOMBRE,
       road: best.road,
-      at: best.at,
       type: p.FUNCIONAL === 'Entrada' ? 'entry' : p.FUNCIONAL === 'Salida' ? 'exit' : 'open',
-      mixed: p.MODALIDAD === 'Mixto',
       lon,
       lat,
     }
   })
   console.log(`plazas: ${plazas.length}, farthest from its road: ${farthest.toFixed(1)} m`)
 
-  function project(road: number, lon: number, lat: number) {
+  /** From a point to the closest point of a road. */
+  function metersTo(road: number, lon: number, lat: number) {
     const { shape, shapeStart } = roads
     const squash = Math.cos((lat * Math.PI) / 180)
     let best = Infinity
-    let along = 0
-    let total = 0
     for (let i = shapeStart[road]; i + 2 < shapeStart[road + 1]; i += 2) {
       const ax = (shape[i] / 1e6 - lon) * squash * metersPerDegree
       const ay = (shape[i + 1] / 1e6 - lat) * metersPerDegree
@@ -107,14 +101,9 @@ if (import.meta.main) {
       const dy = (shape[i + 3] / 1e6 - lat) * metersPerDegree - ay
       const length = Math.hypot(dx, dy)
       const t = length ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / length ** 2)) : 0
-      const distance = Math.hypot(ax + t * dx, ay + t * dy)
-      if (distance < best) {
-        best = distance
-        along = total + t * length
-      }
-      total += length
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy))
     }
-    return { distance: best, at: total ? along / total : 0 }
+    return best
   }
 
   const tariffs: Tariff[] = all('select ID_PLAZA p, ID_PLAZA_E e, T_AUTO car from tarifas').map(
@@ -263,7 +252,7 @@ if (import.meta.main) {
       }[]) {
         const road = roads.rowOfId[id]
         if (road < 0) continue
-        const { distance } = project(road, lon, lat)
+        const distance = metersTo(road, lon, lat)
         if (distance < best) {
           best = distance
           found = road

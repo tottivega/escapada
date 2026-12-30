@@ -1,4 +1,4 @@
-import { FERRY, MAJOR, TOLL_ROAD, type Network } from './network.ts'
+import { FERRY, MAJOR, ONE_WAY, TOLL_ROAD, type Network } from './network.ts'
 import type { RoadPieces } from './protocol.ts'
 import { straighten } from './straighten.ts'
 
@@ -91,23 +91,40 @@ function blocksOf(ends: Float32Array, count: number, majorCount: number) {
   return { blockStart: Uint32Array.from([...starts, count]), boxes }
 }
 
-/** Minutes at both ends of each piece, from the minutes it takes to reach each node. */
+/** What it takes to reach each node, and how far the money left there would still go. */
+export interface Reach {
+  minutes: Float32Array
+  metersLeft: Float32Array
+}
+
+/** Later than any limit. A road that nobody can afford stays dark. */
+const NEVER = 1e6
+
+/** Minutes at both ends of each piece. */
 export function timesAlong(
   { link, span }: Cut,
   network: Network,
-  reached: Float32Array,
+  { minutes, metersLeft }: Reach,
   ticksPerMinute: number,
 ): Float32Array {
+  const { a, b, flags, plaza, time, meters } = network
   const times = new Float32Array(span.length)
   for (let i = 0; i < span.length; i++) {
     const l = link[i >> 1]
-    const across = network.time[l] / ticksPerMinute
-    // A road lights up from whichever end is reached first, or from both.
-    times[i] = Math.min(
-      reached[network.a[l]] + across * span[i],
-      reached[network.b[l]] + across * (1 - span[i]),
-      1e6,
-    )
+    const across = time[l] / ticksPerMinute
+    // Who cannot pay the toll does not get past the plaza.
+    if (plaza[l] && !Number.isFinite(minutes[b[l]])) {
+      times[i] = NEVER
+      continue
+    }
+    // A road lights up from the end that is reached first, or from both.
+    const ahead = meters[l] * span[i] <= metersLeft[a[l]] ? minutes[a[l]] + across * span[i] : NEVER
+    const left = 1 - span[i]
+    const behind =
+      !(flags[l] & ONE_WAY) && meters[l] * left <= metersLeft[b[l]]
+        ? minutes[b[l]] + across * left
+        : NEVER
+    times[i] = Math.min(ahead, behind, NEVER)
   }
   return times
 }

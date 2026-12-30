@@ -8,7 +8,7 @@ import {
   type Stories,
   type Town,
 } from '../data/load.ts'
-import { CATEGORIES, type Category } from '../data/places.ts'
+import type { Category } from '../data/places.ts'
 import { matchForecast, suggest } from '../data/suggest.ts'
 import { Engine } from '../engine/client.ts'
 import { MAX_BUDGET, MAX_HOURS, type Roads, type RouteOption } from '../engine/protocol.ts'
@@ -17,7 +17,7 @@ import { RoadMap, type Padding } from '../map/map.ts'
 import { Controls } from './Controls.tsx'
 import { Detail } from './Detail.tsx'
 import { Results } from './Results.tsx'
-import { readLink, writeLink } from './link.ts'
+import { leavePlace, readLink, writeLink } from './link.ts'
 
 interface Places {
   towns: Town[]
@@ -39,7 +39,8 @@ export function App() {
   const [budget, setBudget] = useState(linked.budget)
   const [car, setCar] = useState(linked.car)
   const [kinds, setKinds] = useState<ReadonlySet<Category>>(new Set())
-  const [day, setDay] = useState(0)
+  /** Dates like 2026-12-30. Null is the first one there is. */
+  const [pickedDay, setPickedDay] = useState<string | null>(null)
   const [forecast, setForecast] = useState<TownForecast[] | 'down' | null>(null)
   const [minutes, setMinutes] = useState<Float32Array | null>(null)
   const [costs, setCosts] = useState<Float32Array | null>(null)
@@ -56,6 +57,10 @@ export function App() {
   const frameNow = useRef(true)
   /** The node whose routes were asked for last. */
   const asked = useRef(-1)
+  /** The place and origins that the map was moved for. */
+  const framed = useRef('')
+  /** The route picked by hand for each origin. It stays picked while the budget changes. */
+  const wanted = useRef<(RouteOption | undefined)[]>([])
 
   // Load everything once. The map appears as soon as names are in, and roads follow.
   useEffect(() => {
@@ -114,6 +119,12 @@ export function App() {
     }
   }, [linked])
 
+  /** Closes the place, taking back the step that opened it. */
+  const close = () => {
+    setChosen(null)
+    leavePlace()
+  }
+
   // The page scrolls on phones, and only the panel on bigger screens.
   const scroller = () => (innerWidth <= 760 ? document.documentElement : panel.current!)
   const listPosition = useRef(0)
@@ -159,9 +170,20 @@ export function App() {
     () => (places && Array.isArray(forecast) ? matchForecast(places.sites, forecast) : null),
     [places, forecast],
   )
+  // Some towns miss a day, so days go by date and never by position.
+  const days = useMemo(
+    () =>
+      Array.isArray(forecast)
+        ? [...new Set(forecast.flatMap((town) => town.days.map((d) => d.date)))].sort()
+        : [],
+    [forecast],
+  )
+  const day = pickedDay ?? days[0]
   const skyAt = useCallback(
     (site: number) =>
-      forecastFor && Array.isArray(forecast) ? forecast[forecastFor[site]]?.days[day] : undefined,
+      forecastFor && Array.isArray(forecast)
+        ? forecast[forecastFor[site]]?.days.find((d) => d.date === day)
+        : undefined,
     [forecastFor, forecast, day],
   )
 
@@ -209,6 +231,8 @@ export function App() {
     if (!places) return
     map.current?.choose(chosen === null ? null : places.sites[chosen])
     setOptions(null)
+    wanted.current = []
+    framed.current = ''
   }, [places, chosen, ready])
 
   // Ask again when anything that changes the routes changes.
@@ -221,15 +245,23 @@ export function App() {
   useEffect(() => {
     if (!options) return
     const affordable = (o: RouteOption) => 2 * (o.toll + o.fuel) <= latestBudget.current
-    setPicked(options.map((ways) => Math.max(0, ways.findIndex(affordable))))
+    const pick = (ways: RouteOption[], i: number) => {
+      const old = wanted.current[i]
+      const same = ways.findIndex((o) => old && o.minutes === old.minutes && o.km === old.km)
+      return same >= 0 ? same : Math.max(0, ways.findIndex(affordable))
+    }
+    setPicked(options.map(pick))
   }, [options])
 
   useEffect(() => {
     if (chosen === null || !options) return
-    map.current?.showRoutes(
-      options.flatMap((ways, i) => (ways[picked[i]] ? [ways[picked[i]].path] : [])),
-      padding(),
-    )
+    const paths = options.flatMap((ways, i) => (ways[picked[i]] ? [ways[picked[i]].path] : []))
+    // Move the map once per place. After that, the view belongs to the user.
+    const key = [chosen, ...origins.map((o) => o.key)].join()
+    const isNew = paths.length > 0 && framed.current !== key
+    if (isNew) framed.current = key
+    map.current?.showRoutes(paths, isNew ? padding() : undefined)
+    // The routes still belong to the previous origins when those change.
   }, [chosen, options, picked, padding])
 
   useEffect(() => {
@@ -249,8 +281,6 @@ export function App() {
     localStorage.setItem('language', language)
   }, [language])
 
-  const days = Array.isArray(forecast) ? forecast[0].days.map((d) => d.date) : []
-
   return (
     <main className={chosen === null ? undefined : 'place'}>
       <div className="panel" ref={panel}>
@@ -267,7 +297,7 @@ export function App() {
               towns={places.towns}
               origins={origins}
               onOrigins={(towns) => {
-                setChosen(null)
+                close()
                 setOrigins(towns)
               }}
               hours={hours}
@@ -302,12 +332,15 @@ export function App() {
                 origins={origins}
                 options={options}
                 picked={picked}
-                onPick={(who, way) => setPicked(picked.map((old, i) => (i === who ? way : old)))}
+                onPick={(who, way) => {
+                  wanted.current[who] = options?.[who][way]
+                  setPicked(picked.map((old, i) => (i === who ? way : old)))
+                }}
                 budget={budget}
                 forecast={
                   Array.isArray(forecast) && forecastFor ? forecast[forecastFor[chosen]] : undefined
                 }
-                onBack={() => setChosen(null)}
+                onBack={close}
               />
             )}
             <Results
@@ -327,10 +360,9 @@ export function App() {
                 setKinds(next)
               }}
               onAllKinds={() => setKinds(new Set())}
-              available={CATEGORIES}
               days={days}
               day={day}
-              onDay={setDay}
+              onDay={setPickedDay}
               weatherDown={forecast === 'down'}
               skyAt={skyAt}
               onChoose={(site) => {

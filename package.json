@@ -4,7 +4,7 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "vite",
@@ -15,7 +15,7 @@
     "format": "prettier --write .",
     "check": "npm run typecheck && npm test && prettier --check .",
     "data": "node pipeline/fetch.ts && node pipeline/extract.ts && node pipeline/attach.ts && node pipeline/usage.ts && node pipeline/credits.ts && node --max-old-space-size=8000 pipeline/simplify.ts && node pipeline/states.ts",
-    "data:check": "node pipeline/check.ts"
+    "data:check": "node pipeline/check.ts && node pipeline/check-tolls.ts"
   },
   "prettier": {
     "semi": false,

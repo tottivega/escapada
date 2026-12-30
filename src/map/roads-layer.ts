@@ -12,7 +12,7 @@ import { RAMP } from './ramp.ts'
  *
  * Each road piece is one instance of a small rectangle. Arrival times are uploaded when the origin
  * or the budget changes, but the time limit is only a number in the shader. That is why dragging
- * the hours slider relights the country at full frame rate with no work on the CPU.
+ * the hours slider relights the country at full frame rate.
  *
  * From far away it draws a copy without the small bends, and up close it skips what is out of view.
  */
@@ -85,7 +85,7 @@ void main() {
   color = vec4(rgb * alpha, glow > 0.0 ? 0.0 : alpha);
 }`
 
-/** One colour every 96 minutes, from the origin outwards. Lightness falls all the way. */
+/** Roads out of reach. */
 const UNLIT = '#26393a'
 
 const WAVE_MS = 1700
@@ -141,7 +141,7 @@ export class RoadsLayer implements CustomLayerInterface {
 
     this.near = this.upload(this.roads.near)
     this.far = this.upload(this.roads.far)
-    // The context can be lost and rebuilt, so the last known times go back up.
+    // After a lost context the layer is added again, and the last known times go back up.
     this.timesChanged = this.times !== null
   }
 

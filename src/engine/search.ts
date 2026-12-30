@@ -90,9 +90,16 @@ export function search(
 
   // Cheapest arrival so far at each node, for drivers without a toll ticket.
   const cheapest = new Float64Array(graph.nodeCount).fill(Infinity)
-  // What a driver with a ticket still owes depends on where it was issued, so those arrivals are
-  // only comparable when they hold the same one. Few nodes need this, hence a map.
-  const cheapestWithTicket = new Map<number, number>()
+  // What a driver with a ticket still owes depends on where it was issued, so those arrivals are only
+  // comparable when they hold the same one. One row per junction on a toll road, one column per kind
+  // of ticket.
+  const rowOf = new Int32Array(graph.nodeCount)
+  let rows = 0
+  for (let arc = 0; arc < arcHead.length; arc++)
+    if ((arcTicket[arc] || arcPlaza[arc]) && rowOf[arcHead[arc]] === 0) rowOf[arcHead[arc]] = ++rows
+  const columns = tolls.ticketKinds
+  const cheapestWithTicket = new Float64Array((rows + 1) * columns).fill(Infinity)
+  const cell = (node: number, ticket: number) => rowOf[node] * columns + tolls.kindOf[ticket]
 
   const pool = new Pool(1 << 20)
   // Dial's queue: one bucket per tenth of a second, each a linked list of labels.
@@ -103,8 +110,7 @@ export function search(
 
   const isWorthKeeping = (node: number, ticket: number, money: number) => {
     if (ticket === 0) return money < cheapest[node] - minSaving
-    const known = cheapestWithTicket.get(node * 65536 + ticket)
-    return known === undefined || money < known - minSaving
+    return money < cheapestWithTicket[cell(node, ticket)] - minSaving
   }
 
   const push = (
@@ -145,7 +151,7 @@ export function search(
       // A cheaper route may have arrived since this one was queued.
       if (!isWorthKeeping(node, ticket, money)) continue
       if (ticket === 0) cheapest[node] = money
-      else cheapestWithTicket.set(node * 65536 + ticket, money)
+      else cheapestWithTicket[cell(node, ticket)] = money
 
       if (settledCount === settledIds.length) {
         const copy = new Int32Array(settledIds.length * 2)

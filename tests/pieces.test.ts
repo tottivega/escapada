@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { decodeNetwork } from '../src/engine/network.ts'
 import { cutPieces, largest, timesAlong } from '../src/engine/pieces.ts'
 
@@ -30,15 +30,32 @@ it('puts every piece inside the box of its block', () => {
   }
 })
 
-it('lights a road from the end that is reached first', () => {
+describe('lighting a road', () => {
   const link = 0
   const minutes = network.time[link] / 600
-  const reached = new Float32Array(network.nodeCount).fill(Infinity)
-  reached[network.a[link]] = 10
-  const times = timesAlong(near, network, reached, 600)
   const mine = [...near.link.keys()].filter((i) => near.link[i] === link)
-  expect(times[mine[0] * 2]).toBeCloseTo(10)
-  expect(times[mine[mine.length - 1] * 2 + 1]).toBeCloseTo(10 + minutes, 4)
+  const from = (node: number, metersLeft: number) => {
+    const reach = {
+      minutes: new Float32Array(network.nodeCount).fill(Infinity),
+      metersLeft: new Float32Array(network.nodeCount).fill(-Infinity),
+    }
+    reach.minutes[node] = 10
+    reach.metersLeft[node] = metersLeft
+    const times = timesAlong(near, network, reach, 600)
+    return [times[mine[0] * 2], times[mine[mine.length - 1] * 2 + 1]]
+  }
+
+  it('starts at the end that is reached first', () => {
+    const [start, end] = from(network.a[link], 1e6)
+    expect(start).toBeCloseTo(10)
+    expect(end).toBeCloseTo(10 + minutes, 4)
+  })
+
+  it('stops where the money runs out', () => {
+    const [start, end] = from(network.a[link], network.meters[link] - 1)
+    expect(start).toBeCloseTo(10)
+    expect(end).toBe(1e6)
+  })
 })
 
 it('waits for whoever arrives last', () => {

@@ -18,12 +18,12 @@ And when two people live in different cities, it finds where to meet halfway:
 
 - **It searches by time and money at once.** The toll road is fast and the free road is cheap, so
   there is no single best route. The engine keeps every route worth keeping, to every junction in the
-  country, up to 8 hours away: 2.8 million routes from Mexico City in
-  under a second, in your browser.
+  country, up to 8 hours away: 3.3 million routes from Mexico City in about a second, in your
+  browser.
 - **All of Mexico fits in 2.5 MB.** INEGI publishes every road in the country as a 2.9 GB file. A
   build step drives between all 4,889 towns to learn which roads matter, and packs those.
 - **It knows how Mexican tolls work.** Flat prices, tickets that depend on where you got on, and
-  refunds for leaving early: 1,393 toll plazas with their 2026 prices.
+  refunds for leaving early, at 1,110 toll plazas with their 2026 prices.
 - **The sliders do not wait.** The hours slider is one number in a shader, and the budget slider is
   one pass over routes already found.
 - **There is no backend to speak of.** Static files, and one small function that keeps a copy of the
