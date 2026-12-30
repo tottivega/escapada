@@ -38,10 +38,12 @@ export class Engine {
       }
     }
     this.worker.onerror = (e) => events.onFailed(e.message)
+    this.send({ type: 'load', base: import.meta.env.BASE_URL })
   }
 
-  load(siteNodes: Uint32Array) {
-    this.send({ type: 'load', base: import.meta.env.BASE_URL, siteNodes })
+  /** Where the sights are. Has to come before the first origin. */
+  setSites(nodes: Uint32Array) {
+    this.send({ type: 'sites', nodes })
   }
 
   /** Finds everything within reach of a town. */

@@ -35,7 +35,8 @@ export interface RouteOption {
 }
 
 export type Request =
-  | { type: 'load'; base: string; siteNodes: Uint32Array }
+  | { type: 'load'; base: string }
+  | { type: 'sites'; nodes: Uint32Array }
   | { type: 'origin'; node: number; pesosPerKm: number; budget: number }
   | { type: 'budget'; budget: number }
   | { type: 'routes'; node: number; budget: number }

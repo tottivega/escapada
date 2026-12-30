@@ -11,7 +11,7 @@ import {
 import { CATEGORIES, type Category } from '../data/places.ts'
 import { matchForecast, suggest } from '../data/suggest.ts'
 import { Engine } from '../engine/client.ts'
-import { MAX_BUDGET, MAX_HOURS, type RouteOption } from '../engine/protocol.ts'
+import { MAX_BUDGET, MAX_HOURS, type RoadPieces, type RouteOption } from '../engine/protocol.ts'
 import { number, preferredLanguage, TEXT, type Language } from '../i18n.ts'
 import { RoadMap, type Padding } from '../map/map.ts'
 import { Controls } from './Controls.tsx'
@@ -56,39 +56,38 @@ export function App() {
   // Load everything once. The map appears as soon as names are in, and roads follow.
   useEffect(() => {
     let gone = false
+    // Roads, places and map load at the same time, and meet at the end.
+    let roadsArrived: (pieces: RoadPieces) => void
+    const roads = new Promise<RoadPieces>((resolve) => (roadsArrived = resolve))
+    const client = new Engine({
+      onLoaded: (pieces) => roadsArrived(pieces),
+      onArrivals: (answer) => {
+        map.current!.setTimes(answer.times, answer.fresh)
+        setMinutes(answer.places.minutes)
+        setCosts(answer.places.pesos)
+        setSpeed({ labels: answer.labels, took: answer.took })
+      },
+      onRoutes: (_node, found) => setOptions(found),
+      onFailed: setFailure,
+    })
+    engine.current = client
+
     const start = async () => {
       const loaded = await loadPlaces()
       if (gone) return
+      client.setSites(Uint32Array.from(loaded.sites, (s) => s.node))
       setPlaces(loaded)
       setOrigin(loaded.towns.find((town) => town.key === linked.town) ?? loaded.towns[0])
+      const linkedSite = loaded.sites.findIndex((s) => s.id === linked.site)
+      if (linkedSite >= 0) setChosen(linkedSite)
       const roadMap = await RoadMap.create(container.current!, loaded.towns, loaded.sites, {
         onSite: (index) => setChosen(index),
         onTown: (index) => setOrigin(loaded.towns[index]),
       })
       if (gone) return roadMap.map.remove()
       map.current = roadMap
-      const client = new Engine({
-        onLoaded: (pieces) => {
-          roadMap.setRoads(pieces)
-          setReady(true)
-        },
-        onArrivals: (answer) => {
-          roadMap.setTimes(answer.times, answer.fresh)
-          setMinutes(answer.places.minutes)
-          setCosts(answer.places.pesos)
-          setSpeed({ labels: answer.labels, took: answer.took })
-        },
-        onRoutes: (_node, found) => {
-          setOptions(found)
-        },
-        onFailed: setFailure,
-      })
-      engine.current = client
-      client.load(Uint32Array.from(loaded.sites, (s) => s.node))
-      if (linked.site) {
-        const index = loaded.sites.findIndex((s) => s.id === linked.site)
-        if (index >= 0) setChosen(index)
-      }
+      roadMap.setRoads(await roads)
+      if (!gone) setReady(true)
     }
     start().catch((error) => setFailure(String(error)))
     // The map is useful without photos, so nothing waits for them.
@@ -100,7 +99,7 @@ export function App() {
       .catch(() => setForecast('down'))
     return () => {
       gone = true
-      engine.current?.stop()
+      client.stop()
       map.current?.map.remove()
     }
   }, [linked])

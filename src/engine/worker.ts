@@ -42,6 +42,7 @@ const post = (message: Response, transfer: Transferable[] = []) =>
 self.onmessage = async ({ data }: MessageEvent<Request>) => {
   try {
     if (data.type === 'load') await load(data)
+    else if (data.type === 'sites') siteNodes = data.nodes
     else if (data.type === 'origin') {
       fuelPerMeter = data.pesosPerKm / 1000
       const started = performance.now()
@@ -62,7 +63,6 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
 }
 
 async function load(request: Extract<Request, { type: 'load' }>) {
-  siteNodes = request.siteNodes
   const [packed, tollData] = await Promise.all([
     fetch(`${request.base}data/network.bin`),
     fetch(`${request.base}data/tolls.json`).then((r) => r.json()),
