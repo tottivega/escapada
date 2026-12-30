@@ -11,6 +11,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Site, Town } from '../data/load.ts'
 import { CATEGORIES, type Category } from '../data/places.ts'
 import type { RoadPieces } from '../engine/protocol.ts'
+import { duration } from '../i18n.ts'
 import { plateImage } from '../ui/icons.tsx'
 import { RoadsLayer } from './roads-layer.ts'
 
@@ -217,6 +218,30 @@ export class RoadMap {
       map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'))
       map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''))
     }
+    this.nameOnHover()
+  }
+
+  /** A small label with the name of the pictogram under the mouse. */
+  private nameOnHover() {
+    const { map } = this
+    const tip = document.createElement('div')
+    tip.className = 'tip'
+    tip.hidden = true
+    map.getContainer().append(tip)
+    map.on('mousemove', 'sites', (e) => {
+      const { i, minutes } = e.features![0].properties
+      const { name, lon, lat } = this.sites[i]
+      const { x, y } = map.project([lon, lat])
+      const time = document.createElement('small')
+      time.textContent = duration(minutes)
+      tip.replaceChildren(name, time)
+      tip.style.left = `${x}px`
+      tip.style.top = `${y}px`
+      tip.hidden = false
+    })
+    const hide = () => (tip.hidden = true)
+    map.on('mouseleave', 'sites', hide)
+    map.on('movestart', hide)
   }
 
   setRoads(pieces: RoadPieces) {

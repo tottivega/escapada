@@ -243,6 +243,22 @@ input[type='range']::-moz-range-thumb {
   background: var(--green-dark);
 }
 
+input[type='range'].hours::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ramp);
+}
+
+input[type='range'].hours::-moz-range-track {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ramp);
+}
+
+input[type='range'].hours::-webkit-slider-thumb {
+  margin-top: -8px;
+}
+
 .car {
   margin-top: 6px;
   font-size: 14px;
@@ -652,6 +668,28 @@ footer p {
   filter: invert(1);
 }
 
+.tip {
+  position: absolute;
+  z-index: 1;
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: #fff;
+  color: #10201c;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 18px));
+}
+
+.tip small {
+  display: block;
+  color: #4f625c;
+  font-size: 13px;
+  font-weight: 400;
+}
+
 /* On phones the map sits on top and the panel scrolls below it. */
 @media (max-width: 760px) {
   main {
@@ -666,8 +704,8 @@ footer p {
     position: sticky;
     inset: 0 0 auto;
     flex: none;
-    height: 46vh;
-    height: 46svh;
+    height: 42vh;
+    height: 42svh;
   }
 
   .panel {
@@ -677,6 +715,39 @@ footer p {
     padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
     overflow: visible;
     background: var(--night);
+  }
+
+  .sign {
+    padding: 16px 18px 12px;
+  }
+
+  .town {
+    margin-top: 4px;
+  }
+
+  .town input {
+    font-size: 26px;
+  }
+
+  .dials {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    align-items: end;
+  }
+
+  .dial {
+    margin-top: 12px;
+    font-size: 13px;
+  }
+
+  .dial strong {
+    display: block;
+    line-height: 1.2;
+  }
+
+  .car {
+    margin-top: 2px;
   }
 
   .kinds {

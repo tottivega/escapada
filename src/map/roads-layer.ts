@@ -1,5 +1,6 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, Map } from 'maplibre-gl'
 import type { RoadPieces } from '../engine/protocol.ts'
+import { RAMP } from './ramp.ts'
 
 /**
  * Draws the whole road network, coloured by how long it takes to get there.
@@ -78,7 +79,6 @@ void main() {
 }`
 
 /** One colour every 96 minutes, from the origin outwards. Lightness falls all the way. */
-export const RAMP = ['#fff6c8', '#ffc53d', '#ff7a45', '#f0468c', '#9a4fe0', '#4a5fd0']
 const UNLIT = '#26393a'
 
 const WAVE_MS = 1700

@@ -143,11 +143,12 @@ export function App() {
     [order, kinds, places],
   )
 
-  const orderRef = useRef(order)
-  orderRef.current = order
+  // The best places win the space on the map. Redrawing them can wait until the slider stops.
   useEffect(() => {
-    if (minutes) map.current?.setSites(minutes, orderRef.current)
-  }, [minutes, forecastFor, day])
+    if (!minutes) return
+    const timer = setTimeout(() => map.current?.setSites(minutes, order), 120)
+    return () => clearTimeout(timer)
+  }, [minutes, order])
 
   const padding = useCallback((): Padding => {
     const box = panel.current!.getBoundingClientRect()

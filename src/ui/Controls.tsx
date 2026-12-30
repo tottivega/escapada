@@ -1,7 +1,10 @@
-import { useId, useState } from 'react'
+import { useId, useState, type CSSProperties } from 'react'
 import { findTowns, nearestTown, type Town } from '../data/load.ts'
 import { pesos, type Text } from '../i18n.ts'
+import { RAMP } from '../map/ramp.ts'
 import type { Car } from './link.ts'
+
+const MIN_HOURS = 0.5
 
 interface Props {
   t: Text
@@ -23,36 +26,40 @@ export function Controls(p: Props) {
   return (
     <>
       <TownPicker t={t} towns={p.towns} origin={p.origin} onOrigin={p.onOrigin} />
-      <label className="dial">
-        <span>
-          <strong>{hoursText(p.hours)}</strong> {t.oneWay}
-        </span>
-        <input
-          type="range"
-          aria-label={t.hours}
-          aria-valuetext={hoursText(p.hours)}
-          min={0.5}
-          max={p.maxHours}
-          step={0.25}
-          value={p.hours}
-          onChange={(e) => p.onHours(Number(e.target.value))}
-        />
-      </label>
-      <label className="dial">
-        <span>
-          <strong>{pesos(p.budget)}</strong> {t.roundTrip}
-        </span>
-        <input
-          type="range"
-          aria-label={t.budget}
-          aria-valuetext={pesos(p.budget)}
-          min={100}
-          max={p.maxBudget}
-          step={50}
-          value={p.budget}
-          onChange={(e) => p.onBudget(Number(e.target.value))}
-        />
-      </label>
+      <div className="dials">
+        <label className="dial">
+          <span>
+            <strong>{hoursText(p.hours)}</strong> {t.oneWay}
+          </span>
+          <input
+            type="range"
+            className="hours"
+            style={{ '--ramp': hoursTrack(p.hours, p.maxHours) } as CSSProperties}
+            aria-label={t.hours}
+            aria-valuetext={hoursText(p.hours)}
+            min={MIN_HOURS}
+            max={p.maxHours}
+            step={0.25}
+            value={p.hours}
+            onChange={(e) => p.onHours(Number(e.target.value))}
+          />
+        </label>
+        <label className="dial">
+          <span>
+            <strong>{pesos(p.budget)}</strong> {t.roundTrip}
+          </span>
+          <input
+            type="range"
+            aria-label={t.budget}
+            aria-valuetext={pesos(p.budget)}
+            min={100}
+            max={p.maxBudget}
+            step={50}
+            value={p.budget}
+            onChange={(e) => p.onBudget(Number(e.target.value))}
+          />
+        </label>
+      </div>
       <details className="car">
         <summary>
           {t.car}: {p.car.kmPerLiter} km/l, {pesos(p.car.pesosPerLiter)}/l
@@ -76,6 +83,17 @@ export function Controls(p: Props) {
       </details>
     </>
   )
+}
+
+/** The slider is also the legend: its track has the colors the roads get at each hour. */
+function hoursTrack(hours: number, max: number) {
+  // The thumb's center travels less than the full width of the track.
+  const at = (hour: number) =>
+    `calc(13px + ${(hour - MIN_HOURS) / (max - MIN_HOURS)} * (100% - 26px))`
+  const colors = RAMP.map((color, i) => `${color} ${at((i / (RAMP.length - 1)) * max)}`)
+  const limit = at(hours)
+  const beyond = 'rgb(0 60 41 / 0.82)'
+  return `linear-gradient(90deg, transparent ${limit}, ${beyond} ${limit}), linear-gradient(90deg, ${colors.join()})`
 }
 
 function hoursText(hours: number) {
