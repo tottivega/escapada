@@ -184,7 +184,7 @@ function Bill({ t, way }: { t: Text; way: RouteOption }) {
           {way.plazas.map((plaza, i) => (
             <tr key={i}>
               <td>
-                {plaza.name}
+                {plaza.name || t.booth}
                 {plaza.price < 0 && ` (${t.refund})`}
               </td>
               <td>{pesos(plaza.price)}</td>

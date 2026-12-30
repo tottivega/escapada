@@ -14,6 +14,8 @@ import type { Category } from '../src/data/places.ts'
 export interface Plaza {
   id: number
   name: string
+  /** Name of the toll road, or N/D. */
+  stretch: string
   /** Row of the road the plaza stands on. */
   road: number
   type: 'open' | 'entry' | 'exit'
@@ -81,6 +83,7 @@ if (import.meta.main) {
     return {
       id: p.ID_PLAZA,
       name: p.NOMBRE,
+      stretch: p.SECCION,
       road: best.road,
       type: p.FUNCIONAL === 'Entrada' ? 'entry' : p.FUNCIONAL === 'Salida' ? 'exit' : 'open',
       lon,

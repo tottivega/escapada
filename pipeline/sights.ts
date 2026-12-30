@@ -129,3 +129,16 @@ export function tidyName(name: string): string {
     .trim()
   return CORRECTIONS[short] ?? short.charAt(0).toUpperCase() + short.slice(1)
 }
+
+/** Booth names come with codes for the people who run them: "Huitzo (79)", "Cuitláhuac A2". */
+export function tidyBooth(name: string, stretch: string): string {
+  // Some have no name, but the road they are on does.
+  if (name === 'N/D') return stretch === 'N/D' ? '' : stretch
+  const quoted = /"(.+)"/.exec(name)
+  if (quoted) return quoted[1]
+  return name
+    .replace(/^(P\.C\. \d+|No\. \d+|Plaza de Cobro|Estación) /, '')
+    .replace(/ (P\.C\. |No\. )?\d{2,3}$/, '')
+    .replace(/ \((\d*[A-Z]?|[A-Z][/.A-Z]*)\)$/, '')
+    .replace(/ ([AT]\d|[A-E]|\d - [ES]|Líneas? \d.*|KM .*)$/, '')
+}

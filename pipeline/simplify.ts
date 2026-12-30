@@ -23,6 +23,7 @@ import { KINDS } from './kinds.ts'
 import { loadColumns } from './columns.ts'
 import { driveTime, loadRoads } from './network.ts'
 import { loadAttachments } from './routable.ts'
+import { tidyBooth } from './sights.ts'
 import { findTicketRoads } from './tickets.ts'
 
 const OUT = new URL('../public/data/', import.meta.url)
@@ -324,7 +325,7 @@ const tariffs = extras.tariffs.flatMap((t) => {
 
 const save = (name: string, value: unknown) =>
   writeFileSync(new URL(name, OUT), JSON.stringify(value))
-save('tolls.json', { plazas: extras.plazas.map((p) => p.name), tariffs })
+save('tolls.json', { plazas: extras.plazas.map((p) => tidyBooth(p.name, p.stretch)), tariffs })
 const towns = spots(extras.towns)
 const sites = spots(extras.sites)
 /** INEGI does not mark state capitals. People look for Guadalajara, not for its larger suburb. */

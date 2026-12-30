@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { categorize, sameName, samePlace, similarName, tidyName } from '../pipeline/sights.ts'
+import {
+  categorize,
+  sameName,
+  samePlace,
+  similarName,
+  tidyBooth,
+  tidyName,
+} from '../pipeline/sights.ts'
 import { compactForecast } from '../api/weather.ts'
 import { niceness, type DayForecast } from '../src/data/forecast.ts'
 import { findTowns, nearestTown, type Site, type Town } from '../src/data/load.ts'
@@ -149,6 +156,18 @@ describe('towns', () => {
   it('finds the nearest one', () => {
     expect(nearestTown(towns, -89, 20.5).name).toBe('Mérida')
   })
+})
+
+it.each([
+  ['Huitzo (79)', 'Huitzo'],
+  ['Cuitláhuac A2', 'Cuitláhuac'],
+  ['La Cuchilla P.C. 163', 'La Cuchilla'],
+  ['No. 21 "Ojo de Agua"', 'Ojo de Agua'],
+  ['Tampico (Directa)', 'Tampico (Directa)'],
+  ['Zona 4 a Cancún', 'Zona 4 a Cancún'],
+  ['N/D', 'Sayula - Cd. Guzmán'],
+])('calls the booth %s %s', (name, tidy) => {
+  expect(tidyBooth(name, 'Sayula - Cd. Guzmán')).toBe(tidy)
 })
 
 it('writes time and money the way people say them', () => {
