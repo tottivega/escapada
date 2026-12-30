@@ -18,7 +18,7 @@ async function visit(service: Service): Promise<Visit> {
   try {
     const response = await fetch(service.url, {
       signal: AbortSignal.timeout(30_000),
-      headers: { 'User-Agent': 'escapada-status (+https://github.com/tottivega/escapada)' },
+      headers: { 'User-Agent': 'public-service-status/1.0' },
     })
     const start = await firstBytes(response)
     // Many services answer 200 with an error page, so what counts is getting the data.
