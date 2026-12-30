@@ -321,12 +321,17 @@ export class RoadMap {
     )
   }
 
-  setOrigin(town: Town) {
+  setOrigins(towns: Town[]) {
     ;(this.map.getSource('origin') as GeoJSONSource).setData(
-      points([{ at: [town.lon, town.lat], properties: { name: town.name } }]),
+      points(towns.map((t) => ({ at: [t.lon, t.lat], properties: { name: t.name } }))),
     )
-    // Its usual label would sit under the dot.
-    this.map.setFilter('towns', ['all', TOWN_FITS, ['!=', ['get', 'name'], town.name]])
+    // Their usual labels would sit under the dots.
+    const names = towns.map((t) => t.name)
+    this.map.setFilter('towns', [
+      'all',
+      TOWN_FITS,
+      ['!', ['in', ['get', 'name'], ['literal', names]]],
+    ])
   }
 
   /** Frames the area within reach. Without `force`, only if nobody moved the map by hand. */
@@ -349,25 +354,21 @@ export class RoadMap {
           : [],
       ),
     )
-    if (!site) this.showRoute(null)
+    if (!site) this.showRoutes([])
   }
 
-  showRoute(path: [number, number][] | null, padding?: Padding) {
+  showRoutes(paths: [number, number][][], padding?: Padding) {
     ;(this.map.getSource('route') as GeoJSONSource).setData({
       type: 'FeatureCollection',
-      features: path
-        ? [
-            {
-              type: 'Feature',
-              properties: {},
-              geometry: { type: 'LineString', coordinates: path },
-            },
-          ]
-        : [],
+      features: paths.map((coordinates) => ({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'LineString', coordinates },
+      })),
     })
-    if (path && padding)
+    if (padding)
       this.showReach(
-        path.map(([lon, lat]) => ({ lon, lat })),
+        paths.flat().map(([lon, lat]) => ({ lon, lat })),
         padding,
       )
   }

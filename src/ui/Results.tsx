@@ -8,6 +8,8 @@ import { Pictogram } from './icons.tsx'
 interface Props {
   /** Kept in the page while a place is open, so that going back finds the list as it was. */
   hidden: boolean
+  /** Two people are looking for a place between them. */
+  meeting: boolean
   t: Text
   language: Language
   sites: Site[]
@@ -55,7 +57,13 @@ export function Results(p: Props) {
         ))}
       </div>
       <div className="summary">
-        <h2 aria-live="polite">{p.order.length ? t.within(number(p.order.length)) : t.nothing}</h2>
+        <h2 aria-live="polite">
+          {p.order.length
+            ? (p.meeting ? t.withinBoth : t.within)(number(p.order.length))
+            : p.meeting
+              ? t.nothingBoth
+              : t.nothing}
+        </h2>
         {p.days.length > 0 && (
           <div className="days" role="group" aria-label={t.day}>
             {p.days.map((date, i) => (

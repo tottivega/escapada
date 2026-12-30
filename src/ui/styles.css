@@ -145,6 +145,25 @@ h1 {
   border-color: var(--sun);
 }
 
+.invite {
+  margin-top: 6px;
+}
+
+.friend {
+  position: relative;
+}
+
+.friend > button {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.friend .town input,
+.town:has(+ .friend) input {
+  font-size: 24px;
+}
+
 .town ul {
   position: absolute;
   z-index: 5;
@@ -587,6 +606,13 @@ h3 {
 }
 
 /* The bill is paper, like the ones from the booth. */
+.bill summary {
+  padding: 8px 0;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .receipt {
   width: 100%;
   border-collapse: collapse;

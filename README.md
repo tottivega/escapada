@@ -10,6 +10,10 @@ first, wherever the weather is good that day.
 
 ![The place page for a ruin: the fastest, cheapest and in-between ways to get there, with the bill](docs/media/place.webp)
 
+And when two people live in different cities, it finds where to meet halfway:
+
+![Mexico City and Guadalajara on the map, with only the area between them that both can reach lit up](docs/media/meet.webp)
+
 ## Why it is interesting
 
 - **It searches by time and money at once.** The toll road is fast and the free road is cheap, so

@@ -33,7 +33,8 @@ export function App() {
   const [stories, setStories] = useState<Stories | null>(null)
   const [ready, setReady] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
-  const [origin, setOrigin] = useState<Town | null>(null)
+  /** One town, or two when people want to meet. */
+  const [origins, setOrigins] = useState<Town[]>([])
   const [hours, setHours] = useState(linked.hours)
   const [budget, setBudget] = useState(linked.budget)
   const [car, setCar] = useState(linked.car)
@@ -44,8 +45,9 @@ export function App() {
   const [costs, setCosts] = useState<Float32Array | null>(null)
   const [speed, setSpeed] = useState<{ labels: number; took: number } | null>(null)
   const [chosen, setChosen] = useState<number | null>(null)
-  const [options, setOptions] = useState<RouteOption[] | null>(null)
-  const [option, setOption] = useState(0)
+  const [options, setOptions] = useState<RouteOption[][] | null>(null)
+  /** For each origin, which of its options is on the map. */
+  const [picked, setPicked] = useState<number[]>([])
 
   const container = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -83,12 +85,14 @@ export function App() {
       if (gone) return
       client.setSites(Uint32Array.from(loaded.sites, (s) => s.node))
       setPlaces(loaded)
-      setOrigin(loaded.towns.find((town) => town.key === linked.town) ?? loaded.towns[0])
+      const find = (key?: string) => loaded.towns.find((town) => town.key === key)
+      const friend = find(linked.friend)
+      setOrigins([find(linked.town) ?? loaded.towns[0], ...(friend ? [friend] : [])])
       const linkedSite = loaded.sites.findIndex((s) => s.id === linked.site)
       if (linkedSite >= 0) setChosen(linkedSite)
       const roadMap = await RoadMap.create(container.current!, loaded.towns, loaded.sites, {
         onSite: (index) => setChosen(index),
-        onTown: (index) => setOrigin(loaded.towns[index]),
+        onTown: (index) => setOrigins(([, ...others]) => [loaded.towns[index], ...others]),
       })
       if (gone) return roadMap.map.remove()
       map.current = roadMap
@@ -135,10 +139,14 @@ export function App() {
   latestBudget.current = budget
 
   useEffect(() => {
-    if (!ready || !origin) return
-    map.current!.setOrigin(origin)
-    engine.current!.setOrigin(origin.node, pesosPerKm, latestBudget.current)
-  }, [ready, origin, pesosPerKm])
+    if (!ready || !origins.length) return
+    map.current!.setOrigins(origins)
+    engine.current!.setOrigins(
+      origins.map((o) => o.node),
+      pesosPerKm,
+      latestBudget.current,
+    )
+  }, [ready, origins, pesosPerKm])
 
   useEffect(() => {
     if (ready) engine.current!.setBudget(budget)
@@ -178,15 +186,15 @@ export function App() {
     const sideways = box.width < innerWidth * 0.7
     return sideways
       ? { top: 90, right: 90, bottom: 60, left: box.right + 50 }
-      : { top: 40, right: 40, bottom: 48, left: 40 }
+      : { top: 48, right: 56, bottom: 48, left: 56 }
   }, [])
 
   // Frame the reachable area at once for a new origin, and after the sliders come to rest. Whoever
   // moved the map by hand keeps their view until they change the origin.
   useEffect(() => {
-    if (!places || !origin || !minutes || chosen !== null) return
+    if (!places || !origins.length || !minutes || chosen !== null) return
     const frame = (force: boolean) =>
-      map.current?.showReach([origin, ...order.map((i) => places.sites[i])], padding(), force)
+      map.current?.showReach([...origins, ...order.map((i) => places.sites[i])], padding(), force)
     if (frameNow.current) {
       frameNow.current = false
       frame(true)
@@ -194,7 +202,7 @@ export function App() {
     }
     const timer = setTimeout(() => frame(false), 700)
     return () => clearTimeout(timer)
-    // The origin alone must not frame: the times still belong to the previous one.
+    // The origins alone must not frame: the times still belong to the previous one.
   }, [places, minutes, order, chosen, padding])
 
   useEffect(() => {
@@ -212,25 +220,29 @@ export function App() {
 
   useEffect(() => {
     if (!options) return
-    const affordable = options.findIndex((o) => 2 * (o.toll + o.fuel) <= latestBudget.current)
-    setOption(Math.max(0, affordable))
+    const affordable = (o: RouteOption) => 2 * (o.toll + o.fuel) <= latestBudget.current
+    setPicked(options.map((ways) => Math.max(0, ways.findIndex(affordable))))
   }, [options])
 
   useEffect(() => {
-    if (chosen !== null && options?.[option])
-      map.current?.showRoute(options[option].path, padding())
-  }, [chosen, options, option, padding])
+    if (chosen === null || !options) return
+    map.current?.showRoutes(
+      options.flatMap((ways, i) => (ways[picked[i]] ? [ways[picked[i]].path] : [])),
+      padding(),
+    )
+  }, [chosen, options, picked, padding])
 
   useEffect(() => {
-    if (origin)
+    if (origins.length)
       writeLink({
-        town: origin.key,
+        town: origins[0].key,
+        friend: origins[1]?.key,
         hours,
         budget,
         car,
         site: chosen === null ? undefined : places?.sites[chosen].id,
       })
-  }, [origin, hours, budget, car, chosen, places])
+  }, [origins, hours, budget, car, chosen, places])
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -249,14 +261,14 @@ export function App() {
               {language === 'es' ? 'English' : 'Español'}
             </button>
           </header>
-          {places && origin && (
+          {places && origins.length > 0 && (
             <Controls
               t={t}
               towns={places.towns}
-              origin={origin}
-              onOrigin={(town) => {
+              origins={origins}
+              onOrigins={(towns) => {
                 setChosen(null)
-                setOrigin(town)
+                setOrigins(towns)
               }}
               hours={hours}
               maxHours={MAX_HOURS}
@@ -287,10 +299,10 @@ export function App() {
                 language={language}
                 site={places.sites[chosen]}
                 story={stories?.get(places.sites[chosen].id)}
-                origin={origin!}
+                origins={origins}
                 options={options}
-                selected={option}
-                onSelect={setOption}
+                picked={picked}
+                onPick={(who, way) => setPicked(picked.map((old, i) => (i === who ? way : old)))}
                 budget={budget}
                 forecast={
                   Array.isArray(forecast) && forecastFor ? forecast[forecastFor[chosen]] : undefined
@@ -300,6 +312,7 @@ export function App() {
             )}
             <Results
               hidden={chosen !== null}
+              meeting={origins.length > 1}
               t={t}
               language={language}
               sites={places.sites}

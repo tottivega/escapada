@@ -111,3 +111,11 @@ export function timesAlong(
   }
   return times
 }
+
+/** People who meet have to wait for the last one: the largest number at each position. */
+export function largest(all: Float32Array[]): Float32Array {
+  const [first, ...rest] = all
+  for (const other of rest)
+    for (let i = 0; i < first.length; i++) if (other[i] > first[i]) first[i] = other[i]
+  return first
+}

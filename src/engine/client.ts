@@ -9,7 +9,7 @@ export interface EngineEvents {
     took: number
     labels: number
   }): void
-  onRoutes(node: number, options: RouteOption[]): void
+  onRoutes(node: number, options: RouteOption[][]): void
   onFailed(message: string): void
 }
 
@@ -46,14 +46,14 @@ export class Engine {
     this.send({ type: 'sites', nodes })
   }
 
-  /** Finds everything within reach of a town. */
-  setOrigin(node: number, pesosPerKm: number, budget: number) {
-    this.ask({ type: 'origin', node, pesosPerKm, budget })
+  /** Finds everything within reach of a town, or of two towns at once. */
+  setOrigins(nodes: number[], pesosPerKm: number, budget: number) {
+    this.ask({ type: 'origins', nodes, pesosPerKm, budget })
   }
 
   setBudget(budget: number) {
     // A new origin that is still waiting must not be forgotten, only updated.
-    if (this.waiting?.type === 'origin') this.waiting = { ...this.waiting, budget }
+    if (this.waiting?.type === 'origins') this.waiting = { ...this.waiting, budget }
     else this.ask({ type: 'budget', budget })
   }
 

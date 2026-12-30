@@ -7,7 +7,7 @@ import {
   type Network,
   type RoutableGraph,
 } from './network.ts'
-import { cutPieces, timesAlong, type Cut } from './pieces.ts'
+import { cutPieces, largest, timesAlong, type Cut } from './pieces.ts'
 import { MAX_BUDGET, MAX_HOURS, type Request, type Response, type RouteOption } from './protocol.ts'
 import { arrivals, search, trace, UNREACHED, type Labels } from './search.ts'
 
@@ -25,9 +25,14 @@ let siteNodes: Uint32Array
 let near: Cut
 let far: Cut
 
-let labels: Labels
-let fuelPerMeter = 0
-let searchTook = 0
+/** One finished search per origin. */
+interface Trip {
+  origin: number
+  fuelPerMeter: number
+  labels: Labels
+  took: number
+}
+let trips: Trip[] = []
 
 const post = (message: Response, transfer: Transferable[] = []) =>
   (self as unknown as Worker).postMessage(message, transfer)
@@ -36,17 +41,14 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
   try {
     if (data.type === 'load') await load(data)
     else if (data.type === 'sites') siteNodes = data.nodes
-    else if (data.type === 'origin') {
-      fuelPerMeter = data.pesosPerKm / 1000
-      const started = performance.now()
-      labels = search(graph, tolls, [{ node: data.node, time: 0, meters: 0 }], {
-        maxTime: MAX_HOURS * 60 * TICKS_PER_MINUTE,
-        // Budgets cover the round trip, and the way back is taken to cost the same.
-        maxMoney: MAX_BUDGET / 2,
-        fuelPerMeter,
-        minSaving: MIN_SAVING,
-      })
-      searchTook = performance.now() - started
+    else if (data.type === 'origins') {
+      const fuelPerMeter = data.pesosPerKm / 1000
+      // Adding a second town should not search again from the first.
+      trips = data.nodes.map(
+        (node) =>
+          trips.find((t) => t.origin === node && t.fuelPerMeter === fuelPerMeter) ??
+          travel(node, fuelPerMeter),
+      )
       sendArrivals(data.budget, true)
     } else if (data.type === 'budget') sendArrivals(data.budget, false)
     else sendRoutes(data.node, data.budget)
@@ -82,33 +84,66 @@ async function load(request: Extract<Request, { type: 'load' }>) {
   )
 }
 
-function sendArrivals(budget: number, fresh: boolean) {
-  const { time, label } = arrivals(labels, network.nodeCount, budget / 2, fuelPerMeter, graph.alias)
-  const minutes = (node: number) =>
-    time[node] === UNREACHED ? Infinity : time[node] / TICKS_PER_MINUTE
+function travel(origin: number, fuelPerMeter: number): Trip {
+  const started = performance.now()
+  const labels = search(graph, tolls, [{ node: origin, time: 0, meters: 0 }], {
+    maxTime: MAX_HOURS * 60 * TICKS_PER_MINUTE,
+    // Budgets cover the round trip, and the way back is taken to cost the same.
+    maxMoney: MAX_BUDGET / 2,
+    fuelPerMeter,
+    minSaving: MIN_SAVING,
+  })
+  return { origin, fuelPerMeter, labels, took: performance.now() - started }
+}
 
-  const reached = Float32Array.from({ length: network.nodeCount }, (_, node) => minutes(node))
-  const times = {
-    near: timesAlong(near, network, reached, TICKS_PER_MINUTE),
-    far: timesAlong(far, network, reached, TICKS_PER_MINUTE),
-  }
+function sendArrivals(budget: number, fresh: boolean) {
+  const all = trips.map(({ labels, fuelPerMeter }) => {
+    const { time, label } = arrivals(
+      labels,
+      network.nodeCount,
+      budget / 2,
+      fuelPerMeter,
+      graph.alias,
+    )
+    const reached = Float32Array.from(time, (t) =>
+      t === UNREACHED ? Infinity : t / TICKS_PER_MINUTE,
+    )
+    return {
+      near: timesAlong(near, network, reached, TICKS_PER_MINUTE),
+      far: timesAlong(far, network, reached, TICKS_PER_MINUTE),
+      minutes: Float32Array.from(siteNodes, (node) => reached[node]),
+      pesos: Float32Array.from(siteNodes, (node) => {
+        const i = label[node]
+        return i < 0 ? Infinity : 2 * (labels.toll[i] + labels.meters[i] * fuelPerMeter)
+      }),
+    }
+  })
+  const times = { near: largest(all.map((a) => a.near)), far: largest(all.map((a) => a.far)) }
   const places = {
-    minutes: Float32Array.from(siteNodes, minutes),
-    pesos: Float32Array.from(siteNodes, (node) => {
-      const i = label[node]
-      return i < 0 ? Infinity : 2 * (labels.toll[i] + labels.meters[i] * fuelPerMeter)
-    }),
+    minutes: largest(all.map((a) => a.minutes)),
+    pesos: largest(all.map((a) => a.pesos)),
   }
-  post({ type: 'arrivals', fresh, times, places, took: searchTook, labels: labels.count }, [
-    times.near.buffer,
-    times.far.buffer,
-    places.minutes.buffer,
-    places.pesos.buffer,
-  ])
+  const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0)
+  post(
+    {
+      type: 'arrivals',
+      fresh,
+      times,
+      places,
+      took: sum(trips.map((t) => t.took)),
+      labels: sum(trips.map((t) => t.labels.count)),
+    },
+    [times.near.buffer, times.far.buffer, places.minutes.buffer, places.pesos.buffer],
+  )
+}
+
+function sendRoutes(node: number, budget: number) {
+  post({ type: 'routes', node, options: trips.map((trip) => waysTo(trip, node, budget)) })
 }
 
 /** Every sensible way to get to a node, from fastest to cheapest. */
-function sendRoutes(node: number, budget: number) {
+function waysTo(trip: Trip, node: number, budget: number): RouteOption[] {
+  const { labels, fuelPerMeter } = trip
   const options: RouteOption[] = []
   let cheapest = Infinity
   for (let i = 0; i < labels.count; i++) {
@@ -116,9 +151,9 @@ function sendRoutes(node: number, budget: number) {
     const money = labels.toll[i] + labels.meters[i] * fuelPerMeter
     if (money >= cheapest) continue
     cheapest = money
-    options.push(describe(i))
+    options.push(describe(trip, i))
   }
-  post({ type: 'routes', node, options: worthShowing(options, budget / 2) })
+  return worthShowing(options, budget / 2)
 }
 
 /**
@@ -141,7 +176,7 @@ function worthShowing(options: RouteOption[], budget: number): RouteOption[] {
   return shown.filter((o, i) => i === shown.length - 1 || shown[i + 1].minutes - o.minutes >= 5)
 }
 
-function describe(label: number): RouteOption {
+function describe({ labels, fuelPerMeter }: Trip, label: number): RouteOption {
   const route = trace(labels, label)
   const path: [number, number][] = []
   const plazas: RouteOption['plazas'] = []
@@ -151,7 +186,7 @@ function describe(label: number): RouteOption {
   const origin = graph.alias[labels.node[route[0]]]
   path.push([lon[origin] / 1e5, lat[origin] / 1e5])
   for (let i = 1; i < route.length; i++) {
-    const way = wayBetween(route[i - 1], route[i])
+    const way = wayBetween(labels, route[i - 1], route[i])
     const link = way >> 1
     if (flags[link] & UNPAVED) unpaved += meters[link]
     if (flags[link] & FERRY) ferry = true
@@ -177,7 +212,7 @@ function describe(label: number): RouteOption {
 }
 
 /** The arc that took the route from one label to the next. */
-function wayBetween(from: number, to: number): number {
+function wayBetween(labels: Labels, from: number, to: number): number {
   const node = labels.node[from]
   const took = labels.time[to] - labels.time[from]
   const length = labels.meters[to] - labels.meters[from]

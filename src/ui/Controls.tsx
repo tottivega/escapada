@@ -9,8 +9,9 @@ const MIN_HOURS = 0.5
 interface Props {
   t: Text
   towns: Town[]
-  origin: Town
-  onOrigin(town: Town): void
+  /** One town, or two when people want to meet. */
+  origins: Town[]
+  onOrigins(towns: Town[]): void
   hours: number
   maxHours: number
   onHours(hours: number): void
@@ -23,13 +24,46 @@ interface Props {
 
 export function Controls(p: Props) {
   const { t } = p
+  const [mine, friends] = p.origins
+  const [inviting, setInviting] = useState(false)
+  const meeting = p.origins.length > 1
   return (
     <>
-      <TownPicker t={t} towns={p.towns} origin={p.origin} onOrigin={p.onOrigin} />
+      <TownPicker
+        t={t}
+        label={t.from}
+        towns={p.towns}
+        town={mine}
+        onTown={(town) => p.onOrigins(friends ? [town, friends] : [town])}
+      />
+      {meeting || inviting ? (
+        <div className="friend">
+          <TownPicker
+            t={t}
+            label={t.andFrom}
+            towns={p.towns}
+            town={friends}
+            onTown={(town) => {
+              setInviting(false)
+              p.onOrigins([mine, town])
+            }}
+            onLeave={() => setInviting(false)}
+          />
+          {meeting && (
+            <button className="plain" onClick={() => p.onOrigins([mine])}>
+              {t.noMeet}
+            </button>
+          )}
+        </div>
+      ) : (
+        <button className="plain invite" onClick={() => setInviting(true)}>
+          {t.meet}
+        </button>
+      )}
       <div className="dials">
         <label className="dial">
           <span>
-            <strong>{hoursText(p.hours)}</strong> {t.oneWay}
+            <strong>{hoursText(p.hours)}</strong> {meeting ? t.oneWayEach : t.oneWay}
           </span>
           <input
             type="range"
@@ -46,7 +80,7 @@ export function Controls(p: Props) {
         </label>
         <label className="dial">
           <span>
-            <strong>{pesos(p.budget)}</strong> {t.roundTrip}
+            <strong>{pesos(p.budget)}</strong> {meeting ? t.roundTripEach : t.roundTrip}
           </span>
           <input
             type="range"
@@ -135,10 +169,20 @@ function Amount(p: {
 
 function TownPicker({
   t,
+  label,
   towns,
-  origin,
-  onOrigin,
-}: Pick<Props, 't' | 'towns' | 'origin' | 'onOrigin'>) {
+  town: current,
+  onTown,
+  onLeave,
+}: {
+  t: Text
+  label: string
+  towns: Town[]
+  /** Without one, the box opens ready to type. */
+  town?: Town
+  onTown(town: Town): void
+  onLeave?(): void
+}) {
   const id = useId()
   const [typed, setTyped] = useState<string | null>(null)
   const [active, setActive] = useState(0)
@@ -149,13 +193,13 @@ function TownPicker({
   const pick = (town: Town) => {
     setTyped(null)
     setProblem(false)
-    onOrigin(town)
+    onTown(town)
     ;(document.activeElement as HTMLElement | null)?.blur()
   }
 
   return (
     <div className="town">
-      <label htmlFor={id}>{t.from}</label>
+      <label htmlFor={id}>{label}</label>
       <input
         id={id}
         role="combobox"
@@ -166,12 +210,16 @@ function TownPicker({
         autoComplete="off"
         spellCheck={false}
         placeholder={t.search}
-        value={typed ?? origin.name}
+        autoFocus={!current}
+        value={typed ?? current?.name ?? ''}
         onFocus={() => {
           setTyped('')
           setActive(0)
         }}
-        onBlur={() => setTyped(null)}
+        onBlur={() => {
+          setTyped(null)
+          onLeave?.()
+        }}
         onChange={(e) => {
           setTyped(e.target.value)
           setActive(0)

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
 import { decodeNetwork } from '../src/engine/network.ts'
-import { cutPieces, timesAlong } from '../src/engine/pieces.ts'
+import { cutPieces, largest, timesAlong } from '../src/engine/pieces.ts'
 
 const file = new URL('../public/data/network.bin', import.meta.url)
 const network = decodeNetwork(gunzipSync(readFileSync(file)))
@@ -39,4 +39,9 @@ it('lights a road from the end that is reached first', () => {
   const mine = [...near.link.keys()].filter((i) => near.link[i] === link)
   expect(times[mine[0] * 2]).toBeCloseTo(10)
   expect(times[mine[mine.length - 1] * 2 + 1]).toBeCloseTo(10 + minutes, 4)
+})
+
+it('waits for whoever arrives last', () => {
+  const [ana, luis] = [Float32Array.of(10, 50, 30), Float32Array.of(20, 40, Infinity)]
+  expect([...largest([ana, luis])]).toEqual([20, 50, Infinity])
 })
