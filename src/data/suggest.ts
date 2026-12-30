@@ -57,7 +57,7 @@ export function suggest(
     const sky = skyAt(index)
     // The same place always gets the same nudge, so the list does not shuffle under the user.
     const nudge = ((index * 2654435761) % 1000) / 1000
-    const appeal = 0.4 * DRAW[site.category] + 0.6 * renown(site)
+    const appeal = (0.4 * DRAW[site.category] + 0.6 * renown(site)) * (site.boat ? 0.6 : 1)
     const score = appeal * trip * (sky ? 0.4 + 0.6 * niceness(sky) : 1) + nudge * 0.05
     const list = byKind.get(site.category)
     if (list) list.push({ index, score })

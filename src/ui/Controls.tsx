@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties } from 'react'
+import { useId, useRef, useState, type CSSProperties } from 'react'
 import { findTowns, nearestTown, type Town } from '../data/load.ts'
 import { pesos, type Text } from '../i18n.ts'
 import { RAMP } from '../map/ramp.ts'
@@ -34,6 +34,7 @@ export function Controls(p: Props) {
         label={t.from}
         towns={p.towns}
         town={mine}
+        except={friends}
         onTown={(town) => p.onOrigins(friends ? [town, friends] : [town])}
       />
       {meeting || inviting ? (
@@ -43,6 +44,7 @@ export function Controls(p: Props) {
             label={t.andFrom}
             towns={p.towns}
             town={friends}
+            except={mine}
             onTown={(town) => {
               setInviting(false)
               p.onOrigins([mine, town])
@@ -172,6 +174,7 @@ function TownPicker({
   label,
   towns,
   town: current,
+  except,
   onTown,
   onLeave,
 }: {
@@ -180,21 +183,44 @@ function TownPicker({
   towns: Town[]
   /** Without one, the box opens ready to type. */
   town?: Town
+  /** Where the other person comes from. Two people in one town have nothing to look for here. */
+  except?: Town
   onTown(town: Town): void
   onLeave?(): void
 }) {
   const id = useId()
   const [typed, setTyped] = useState<string | null>(null)
-  const [active, setActive] = useState(0)
+  /** Position in the list of what Enter would pick, or -1. */
+  const [active, setActive] = useState(-1)
+  /** Counts up whenever an answer about the location would come too late. */
+  const question = useRef(0)
   const [problem, setProblem] = useState(false)
   const open = typed !== null
-  const matches = open ? findTowns(towns, typed) : []
+  const matches = open ? findTowns(towns, typed).filter((town) => town !== except) : []
+  const canLocate = open && !typed && 'geolocation' in navigator
+  const choices = matches.length + (canLocate ? 1 : 0)
 
   const pick = (town: Town) => {
+    question.current++
     setTyped(null)
     setProblem(false)
     onTown(town)
     ;(document.activeElement as HTMLElement | null)?.blur()
+  }
+  const locate = () => {
+    const asked = ++question.current
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (asked !== question.current) return
+        const town = nearestTown(towns, coords.longitude, coords.latitude)
+        if (town !== except) pick(town)
+      },
+      () => {
+        if (asked !== question.current) return
+        setTyped(null)
+        setProblem(true)
+      },
+    )
   }
 
   return (
@@ -205,7 +231,7 @@ function TownPicker({
         role="combobox"
         aria-expanded={open}
         aria-controls={`${id}-list`}
-        aria-activedescendant={open && matches[active] ? `${id}-${active}` : undefined}
+        aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
         aria-autocomplete="list"
         autoComplete="off"
         spellCheck={false}
@@ -214,7 +240,8 @@ function TownPicker({
         value={typed ?? current?.name ?? ''}
         onFocus={() => {
           setTyped('')
-          setActive(0)
+          // Enter does nothing until something is typed or picked with the arrows.
+          setActive(-1)
         }}
         onBlur={() => {
           setTyped(null)
@@ -225,9 +252,10 @@ function TownPicker({
           setActive(0)
         }}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') setActive(Math.min(active + 1, matches.length - 1))
+          if (e.key === 'ArrowDown') setActive(Math.min(active + 1, choices - 1))
           else if (e.key === 'ArrowUp') setActive(Math.max(active - 1, 0))
           else if (e.key === 'Enter' && matches[active]) pick(matches[active])
+          else if (e.key === 'Enter' && canLocate && active === matches.length) locate()
           else if (e.key === 'Escape') e.currentTarget.blur()
           else return
           e.preventDefault()
@@ -252,18 +280,15 @@ function TownPicker({
             </li>
           ))}
           {matches.length === 0 && <li className="none">{t.noTown}</li>}
-          {!typed && 'geolocation' in navigator && (
+          {canLocate && (
             <li
               className="near"
+              id={`${id}-${matches.length}`}
+              role="option"
+              aria-selected={active === matches.length}
               onPointerDown={(e) => {
                 e.preventDefault()
-                navigator.geolocation.getCurrentPosition(
-                  ({ coords }) => pick(nearestTown(towns, coords.longitude, coords.latitude)),
-                  () => {
-                    setTyped(null)
-                    setProblem(true)
-                  },
-                )
+                locate()
               }}
             >
               {t.nearMe}

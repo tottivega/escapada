@@ -3,6 +3,8 @@ import { Tolls } from '../src/engine/graph.ts'
 import {
   decodeNetwork,
   encodeNetwork,
+  FERRY,
+  landmasses,
   ONE_WAY,
   toGraph,
   TOLL_ROAD,
@@ -65,4 +67,19 @@ it('does not drive the wrong way', () => {
 it('knows when there is no road', () => {
   const island = { ...network, a: Uint32Array.of(1, 0, 0, 3, 3), b: Uint32Array.of(0, 2, 3, 2, 2) }
   expect(timesFrom(island, 1)[4]).toBe(UNREACHED)
+})
+
+it('burns no gas on a ferry, and knows what is across the water', () => {
+  // Junctions 3 and 4 become an island, with a ferry at each end.
+  const water = { ...network, flags: Uint8Array.of(0, 0, FERRY, 0, FERRY) }
+  const graph = toGraph(water)
+  graph.arcLink.forEach((way, arc) => {
+    const link = way >> 1
+    expect(graph.arcMeters[arc]).toBe(link === 2 || link === 4 ? 0 : network.meters[link])
+  })
+  const land = landmasses(water)
+  expect(land[1]).toBe(land[0])
+  expect(land[2]).toBe(land[0])
+  expect(land[4]).toBe(land[3])
+  expect(land[3]).not.toBe(land[0])
 })

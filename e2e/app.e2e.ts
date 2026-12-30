@@ -149,6 +149,36 @@ test('the map comes back after losing the graphics card', async ({ page }) => {
   await expect.poll(() => litPixels(page)).toBeGreaterThan(500)
 })
 
+test('without a graphics card there is no map, but the list works, also from the keyboard', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null
+  })
+  await page.goto(`/?desde=${LA_PAZ}`)
+  await expect(page.getByText('no puede dibujar el mapa')).toBeVisible()
+  // Enter on an untouched box keeps the town.
+  await page.getByRole('combobox').focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(new RegExp(LA_PAZ))
+  const row = places(page).nth(7).getByRole('button')
+  const [name] = (await row.innerText()).split('\n')
+  await row.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name, level: 2 })).toBeFocused()
+  await page.goBack()
+  await expect(row).toBeFocused()
+})
+
+test('an island says that the rest is by boat', async ({ page }) => {
+  await page.goto(`/?desde=${LA_PAZ}&horas=3&pesos=2500`)
+  const island = places(page).filter({ hasText: 'más la lancha' }).first()
+  await expect(island).toBeVisible()
+  await island.getByRole('button').click()
+  await expect(page.getByText('El resto es en lancha')).toBeVisible()
+})
+
 test('the status page says who answered', async ({ page }) => {
   await page.goto('/estado.html')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(

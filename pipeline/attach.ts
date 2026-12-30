@@ -7,8 +7,10 @@ import { DatabaseSync } from 'node:sqlite'
 import { CACHE } from './columns.ts'
 import { readGeometry } from './gpkg.ts'
 import { loadRoads } from './network.ts'
-import { categorize, sameName, samePlace, tidyName } from './sights.ts'
+import { categorize, isOpen, sameName, samePlace, tidyName } from './sights.ts'
 import { findStories, type Story } from './stories.ts'
+import { isIsland, loadLand } from './land.ts'
+import { HERITAGE_CITIES, MAGIC_TOWNS } from './towns.ts'
 import type { Category } from '../src/data/places.ts'
 
 export interface Plaza {
@@ -43,6 +45,10 @@ export interface Site extends Spot {
   /** Unique across catalogs: a letter for the catalog, then its id there. */
   key: string
   story?: Story
+  /** Meters from the closest road to the place, in a straight line. */
+  beyond: number
+  /** That last stretch is over water. */
+  boat: boolean
 }
 export interface Attachments {
   plazas: Plaza[]
@@ -125,21 +131,43 @@ if (import.meta.main) {
     }))
     .filter((b) => b.from >= 0 && b.to >= 0)
 
-  /** The end of the road closest to a point. Towns and sites come linked to a road by INEGI. */
-  const nodeFor = (road: number, lon: number, lat: number) => {
-    const s = roads.shapeStart[road]
-    const e = roads.shapeStart[road + 1] - 2
-    const d = (i: number) =>
-      Math.hypot(roads.shape[i] - lon * 1e6, (roads.shape[i + 1] - lat * 1e6) * 1.06)
-    return d(s) <= d(e) ? roads.from[road] : roads.to[road]
+  const { needsBoat, isInland } = loadLand()
+  /** Where the drive to a place ends, and what is left after that. */
+  const arrive = (name: string, road: number, lon: number, lat: number) => {
+    const { shape, shapeStart } = roads
+    const at = (i: number) => ({ lon: shape[i] / 1e6, lat: shape[i + 1] / 1e6 })
+    const start = at(shapeStart[road])
+    const end = at(shapeStart[road + 1] - 2)
+    const away = (p: typeof start) => Math.hypot(p.lon - lon, (p.lat - lat) * 1.06)
+    const startIsCloser = away(start) <= away(end)
+    const node = startIsCloser ? roads.from[road] : roads.to[road]
+    const beyond = Math.round(metersTo(road, lon, lat))
+    const boat = beyond > 300 && needsBoat(name, { lon, lat }, startIsCloser ? start : end)
+    // The middle of an island with roads of its own is not a place to get to.
+    return { node, beyond: isIsland(name) && !boat ? 0 : beyond, boat }
   }
-  const locate = (rows: Record<string, any>[]) => {
+  /** How far from a road a place may be, in degrees. The middle of a park or an island is far. */
+  const reach = ({ name, category }: { name: string; category?: Category }) =>
+    isIsland(name) || name === 'Yaxchilán'
+      ? 0.2
+      : ['nature', 'water', 'beach'].includes(category!)
+        ? 0.1
+        : 0.02
+  const locate = (rows: any[]) => {
     const spots = new Map<number, Record<string, any> & Spot>()
     for (const row of rows) {
-      const road = roads.rowOfId[row.road]
-      if (road < 0 || spots.has(row.id)) continue
+      if (spots.has(row.id)) continue
       const [[[lon, lat]]] = readGeometry(row.geom)
-      spots.set(row.id, { ...row, geom: undefined, lon, lat, node: nodeFor(road, lon, lat) } as any)
+      // Some come linked to a street without cars, and a few to one on the other side of the state.
+      const linked = roads.rowOfId[row.road]
+      const road =
+        linked >= 0 && metersTo(linked, lon, lat) < 500 ? linked : nearestRoad(lon, lat, reach(row))
+      if (road < 0) {
+        console.log(`no road near ${row.name}`)
+        continue
+      }
+      const spot = { ...row, geom: undefined, lon, lat, ...arrive(row.name, road, lon, lat) }
+      spots.set(row.id, spot as any)
     }
     return [...spots.values()]
   }
@@ -147,17 +175,37 @@ if (import.meta.main) {
   const towns = locate(
     all(`select l.ID_LOC id, l.NOMBRE name, l.CVEGEO key, l.geom, t.ID_RED road
          from localidad l join tred_localidad t using (ID_LOC)
-         where l.TIPO = 'Urbana' or l.CVEGEO like '%0001'`),
+         where l.TIPO = 'Urbana' or l.CVEGEO like '%0001'
+           or l.CVEGEO in (${Object.keys(MAGIC_TOWNS).map((key) => `'${key}'`)})`),
   ) as unknown as Town[]
 
   const sights: Site[] = locate(
     all(`select s.ID_PI id, s.NOMBRE name, s.CLASE class, s.SUBCLASE sub, s.geom, t.ID_RED road
-         from sitio_de_interes s join tred_sitio_de_interes t using (ID_PI)`),
-  ).flatMap((s: any) => {
-    const category = categorize(s.class, s.sub, s.name)
-    if (!category) return []
-    return [{ ...pick(s), name: tidyName(s.name), category, key: `i${s.id}` }]
-  })
+         from sitio_de_interes s join tred_sitio_de_interes t using (ID_PI)`).flatMap((s) => {
+      const category = categorize(s.class, s.sub, s.name)
+      return category && isOpen(s.name) ? { ...s, name: tidyName(s.name), category } : []
+    }),
+  ).map((s: any) => ({
+    ...pick(s),
+    name: s.name,
+    category: s.category,
+    key: `i${s.id}`,
+    beyond: s.beyond,
+    boat: s.boat,
+  }))
+
+  const localities = new Map(towns.map((t) => [t.key, t]))
+  // The boat to Yaxchilán leaves from a town farther away than the closest road.
+  const yaxchilan = sights.find((s) => s.name === 'Yaxchilán')
+  const port = localities.get('070590431')!
+  if (yaxchilan) Object.assign(yaxchilan, { node: port.node, beyond: 17_000, boat: true })
+
+  const destinations = (list: Record<string, string>, category: Category): Site[] =>
+    Object.entries(list).flatMap(([key, name]) => {
+      const town = localities.get(key)
+      if (!town) return []
+      return [{ ...pick(town), name, category, key: `t${key}`, beyond: 0, boat: false }]
+    })
 
   // The culture ministry knows many more museums and links to a page about each. Where both lists
   // have a place, its entry wins.
@@ -168,18 +216,18 @@ if (import.meta.main) {
     return rows.flatMap((row) => {
       const lat = row.gmaps_latitud
       const lon = row.gmaps_longitud
-      if (!lat || !lon) return []
+      if (!lat || !lon || !isOpen(row[`${table}_nombre`])) return []
       const road = nearestRoad(lon, lat)
       if (road < 0) return []
       return [
         {
           id: row[`${table}_id`],
           name: tidyName(row[`${table}_nombre`]),
-          node: nodeFor(road, lon, lat),
           lon,
           lat,
           category,
           key: `${table[0]}${row[`${table}_id`]}`,
+          ...arrive(tidyName(row[`${table}_nombre`]), road, lon, lat),
         },
       ]
     })
@@ -188,6 +236,8 @@ if (import.meta.main) {
   const near = (a: Site, b: Site, km: number) =>
     Math.hypot((a.lon - b.lon) * 105, (a.lat - b.lat) * 111) < km
   const sites = [
+    ...destinations(MAGIC_TOWNS, 'town'),
+    ...destinations(HERITAGE_CITIES, 'history'),
     ...official,
     ...sights.filter(
       (s) =>
@@ -209,39 +259,38 @@ if (import.meta.main) {
   const { stories, missing } = findStories(unique)
   unique.forEach((site, i) => (site.story = stories[i]))
   for (const place of missing) {
-    // The middle of a canyon, a lake or an island is far from any road.
-    const wide = ['nature', 'water', 'beach'].includes(place.category)
-    const road = nearestRoad(place.lon, place.lat, wide ? 0.06 : 0.02)
+    const road = nearestRoad(place.lon, place.lat, reach(place))
     if (road < 0) continue
     unique.push({
       ...place,
       id: 0,
       key: place.id.toLowerCase(),
-      node: nodeFor(road, place.lon, place.lat),
+      ...arrive(place.name, road, place.lon, place.lat),
     })
   }
-  // An island with no beach within 120 km is in a lake.
-  const beaches = unique.filter((s) => s.category === 'beach' && /^playa /i.test(s.name))
   for (const site of unique)
-    if (site.category === 'beach' && !beaches.some((b) => near(b, site, 120)))
+    if (site.category === 'beach' && isIsland(site.name) && isInland(site.lon, site.lat))
       site.category = 'water'
   console.log(`${stories.filter(Boolean).length} stories, ${missing.length} famous places missing`)
 
   // The same volcano comes from INEGI, from its national park and from Wikidata, kilometers apart,
   // because nobody agrees on where a volcano is. The famous entry stays.
   const fame = (s: Site) => s.story?.fame ?? 0
+  // Nobody runs boats to most islands far out in the Gulf of California.
+  const isRemote = (s: Site) => s.boat && s.beyond > 10_000 && fame(s) < 13
   const wide = (s: Site) => ['nature', 'water', 'ruins'].includes(s.category)
   const places = unique.filter(
     (s) =>
+      !isRemote(s) &&
       !unique.some(
         (o) =>
           fame(o) > fame(s) &&
           o.category === s.category &&
-          near(o, s, wide(s) ? 15 : 1) &&
+          near(o, s, /^Reserva/.test(s.name) ? 60 : wide(s) ? 15 : 1) &&
           samePlace(o.name, s.name),
       ),
   )
-  console.log(`${unique.length - places.length} places were there twice`)
+  console.log(`${unique.length - places.length} places were there twice or out of reach`)
 
   const tally: Record<string, number> = {}
   for (const s of places) tally[s.category] = (tally[s.category] ?? 0) + 1
@@ -252,7 +301,8 @@ if (import.meta.main) {
   }
 
   function nearestRoad(lon: number, lat: number, farthest = 0.02): number {
-    for (const reach of [0.001, 0.005, farthest]) {
+    for (const reach of [0.001, 0.005, 0.02, 0.05, farthest]) {
+      if (reach > farthest) break
       let best = Infinity
       let found = -1
       for (const { id } of nearby.all(lon + reach, lon - reach, lat + reach, lat - reach) as {

@@ -45,6 +45,13 @@ const es = {
   refund: 'devolución',
   unpaved: (km: string) => `Incluye ${km} km de terracería`,
   ferry: 'Incluye un transbordador. Su boleto no está en la cuenta.',
+  plusFerry: 'más el transbordador',
+  plusBoat: 'más la lancha',
+  boat: (km: number) =>
+    `La carretera termina a ${km} km. El resto es en lancha, y no está en la cuenta.`,
+  beyond: (km: number) =>
+    `La carretera más cercana pasa a ${km} km del punto que marca el mapa, en línea recta.`,
+  noMap: 'Este navegador no puede dibujar el mapa. La lista sí funciona.',
   weather: 'Clima',
   rain: (n: number) => `${n}% lluvia`,
   sky: (words: string) => words.toLowerCase(),
@@ -132,6 +139,11 @@ const en: typeof es = {
   refund: 'refund',
   unpaved: (km) => `Includes ${km} km of dirt road`,
   ferry: 'Includes a ferry. Its ticket is not in the bill.',
+  plusFerry: 'plus the ferry',
+  plusBoat: 'plus a boat',
+  boat: (km) => `The road ends ${km} km away. The rest is by boat, and it is not in the bill.`,
+  beyond: (km) => `The closest road is ${km} km from the point on the map, in a straight line.`,
+  noMap: 'This browser cannot draw the map. The list still works.',
   weather: 'Weather',
   rain: (n) => `${n}% rain`,
   sky: (words) => SKIES[words] ?? words.toLowerCase(),
@@ -171,9 +183,21 @@ export const TEXT = { es, en }
 export type Text = typeof es
 
 export function preferredLanguage(): Language {
-  const saved = localStorage.getItem('language')
-  if (saved === 'es' || saved === 'en') return saved
+  try {
+    const saved = localStorage.getItem('language')
+    if (saved === 'es' || saved === 'en') return saved
+  } catch {
+    // Some browsers forbid storage.
+  }
   return navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en'
+}
+
+export function rememberLanguage(language: Language) {
+  try {
+    localStorage.setItem('language', language)
+  } catch {
+    // It will have to be chosen again next time.
+  }
 }
 
 export const number = (n: number) => Math.round(n).toLocaleString('es-MX')

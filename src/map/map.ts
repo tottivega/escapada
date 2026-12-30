@@ -36,6 +36,15 @@ const points = (features: { at: [number, number]; properties: Record<string, unk
   })),
 })
 
+const lines = (paths: [number, number][][]) => ({
+  type: 'FeatureCollection' as const,
+  features: paths.map((coordinates) => ({
+    type: 'Feature' as const,
+    properties: {},
+    geometry: { type: 'LineString' as const, coordinates },
+  })),
+})
+
 /** Small towns get a name only up close. */
 const TOWN_FITS: ExpressionSpecification = [
   '>=',
@@ -54,6 +63,7 @@ export class RoadMap {
   private kinds: ReadonlySet<Category> = new Set()
   private minutes: Float32Array | null = null
   private origins: Town[] = []
+  private chosen: Site | null = null
   /** The latest data of every source that changes. */
   private shown = new Map<string, SourceData>()
 
@@ -64,7 +74,7 @@ export class RoadMap {
     events: MapEvents,
   ): Promise<RoadMap> {
     // Labels are drawn with the page's own font, which has to be there first.
-    await document.fonts.load('600 16px "Overpass Variable"')
+    await document.fonts.load('600 16px "Overpass Variable"').catch(() => {})
     const map = new MapLibre({
       container,
       bounds: MEXICO,
@@ -78,7 +88,7 @@ export class RoadMap {
       style: {
         version: 8,
         sources: {
-          states: { type: 'geojson', data: `${import.meta.env.BASE_URL}data/states.json` },
+          states: { type: 'geojson', data: lines([]) },
         },
         layers: [
           { id: 'sea', type: 'background', paint: { 'background-color': '#0a1213' } },
@@ -99,6 +109,8 @@ export class RoadMap {
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
     await new Promise<void>((resolve) => map.once('load', () => resolve()))
     const result = new RoadMap(map, towns, sites)
+    // Not part of the style, because the map would wait forever for outlines that do not come.
+    result.show('states', `${import.meta.env.BASE_URL}data/states.json`)
     await result.addPlaces(events)
     return result
   }
@@ -119,7 +131,8 @@ export class RoadMap {
         ),
       ]),
     )
-    map.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+    map.addSource('route', { type: 'geojson', data: lines([]) })
+    map.addSource('last-stretch', { type: 'geojson', data: lines([]) })
     map.addSource('sites', { type: 'geojson', data: points([]) })
     map.addSource('chosen', { type: 'geojson', data: points([]) })
     map.addSource('origin', { type: 'geojson', data: points([]) })
@@ -156,6 +169,13 @@ export class RoadMap {
       source: 'route',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': '#ffffff', 'line-width': 4 },
+    })
+    // What is left after the road ends, on foot or by boat.
+    map.addLayer({
+      id: 'last-stretch',
+      type: 'line',
+      source: 'last-stretch',
+      paint: { 'line-color': '#ffffff', 'line-width': 3, 'line-dasharray': [1, 1.6] },
     })
     map.addLayer({
       id: 'sites',
@@ -381,6 +401,7 @@ export class RoadMap {
   }
 
   choose(site: Site | null) {
+    this.chosen = site
     this.show(
       'chosen',
       points(
@@ -393,17 +414,13 @@ export class RoadMap {
   }
 
   showRoutes(paths: [number, number][][], padding?: Padding) {
-    this.show('route', {
-      type: 'FeatureCollection',
-      features: paths.map((coordinates) => ({
-        type: 'Feature',
-        properties: {},
-        geometry: { type: 'LineString', coordinates },
-      })),
-    })
+    this.show('route', lines(paths))
+    const end = paths[0]?.at(-1)
+    const site = this.chosen
+    this.show('last-stretch', lines(end && site?.beyond ? [[end, [site.lon, site.lat]]] : []))
     if (padding)
       this.showReach(
-        paths.flat().map(([lon, lat]) => ({ lon, lat })),
+        [...paths.flat().map(([lon, lat]) => ({ lon, lat })), ...(site ? [site] : [])],
         padding,
       )
   }

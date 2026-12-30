@@ -65,6 +65,13 @@ main {
   inset: 0;
 }
 
+.map > p {
+  position: absolute;
+  inset: 40% 10% auto auto;
+  max-width: 280px;
+  color: var(--muted);
+}
+
 .panel {
   position: absolute;
   z-index: 1;
@@ -515,6 +522,7 @@ h2 {
 }
 
 .detail h2 {
+  outline: none;
   display: flex;
   align-items: center;
   gap: 12px;

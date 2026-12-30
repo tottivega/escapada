@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { TownForecast } from '../data/forecast.ts'
 import { sicPage, type Site, type Story, type Town } from '../data/load.ts'
 import { MAX_BUDGET, MAX_HOURS, type RouteOption } from '../engine/protocol.ts'
@@ -25,6 +25,9 @@ export function Detail(p: Props) {
   const { t, site, origins } = p
   const [copied, setCopied] = useState(false)
   const [broken, setBroken] = useState('')
+  const title = useRef<HTMLHeadingElement>(null)
+  // Screen readers and the Tab key go on from here, not from the list that just disappeared.
+  useEffect(() => title.current?.focus({ preventScroll: true }), [p.site])
   const page = sicPage(site)
   const photo = p.story?.photo
   const about = p.language === 'es' ? p.story?.es : p.story?.en
@@ -35,7 +38,7 @@ export function Detail(p: Props) {
       <button className="back" onClick={p.onBack}>
         ← {t.back}
       </button>
-      <h2>
+      <h2 ref={title} tabIndex={-1}>
         <Pictogram kind={site.category} />
         {site.name}
       </h2>
@@ -68,6 +71,10 @@ export function Detail(p: Props) {
           folded={meeting}
         />
       ))}
+
+      {site.beyond > 0 && p.options?.some((ways) => ways.length > 0) && (
+        <p className="about">{(site.boat ? t.boat : t.beyond)(site.beyond)}</p>
+      )}
 
       {p.forecast && (
         <>

@@ -14,7 +14,13 @@ const db = new DatabaseSync(new URL('../data/raw/rnc2026.gpkg', import.meta.url)
 const { n } = db.prepare('select max(fid) n from red_vial').get() as { n: number }
 const { u } = db.prepare('select max(ID_UNION) u from union_p').get() as { u: number }
 const { r } = db.prepare('select max(ID_RED) r from red_vial').get() as { r: number }
-const ferries = db.prepare('select * from transbordador').all() as Record<string, any>[]
+// Three lines cross the Gulf of California, and a crossing takes most of a night. INEGI does
+// not say what a ticket costs, and it is far from free, so a map about money leaves them out.
+const ferries = db
+  .prepare(
+    `select * from transbordador where NOMBRE not like 'Baja Ferri%' and NOMBRE <> 'Santa Rosalía'`,
+  )
+  .all() as Record<string, any>[]
 const size = n + ferries.length
 
 const from = new Uint32Array(size)

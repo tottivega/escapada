@@ -23,22 +23,25 @@ const DEFAULTS: LinkState = {
   car: { kmPerLiter: 13, pesosPerLiter: 24 },
 }
 
-export function readLink(): LinkState {
-  const q = new URLSearchParams(location.search)
+export function readLink(search = location.search): LinkState {
+  const q = new URLSearchParams(search)
   const read = (key: string, fallback: number, min: number, max: number) => {
     const value = Number(q.get(key))
-    return q.has(key) && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback
+    return q.get(key) && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback
   }
+  const town = q.get('desde') || DEFAULTS.town
+  const friend = q.get('con') || undefined
   return {
-    town: q.get('desde') ?? DEFAULTS.town,
-    friend: q.get('con') ?? undefined,
-    hours: read('horas', DEFAULTS.hours, 0.5, MAX_HOURS),
-    budget: read('pesos', DEFAULTS.budget, 100, MAX_BUDGET),
+    town,
+    friend: friend === town ? undefined : friend,
+    // In the steps of the sliders.
+    hours: Math.round(read('horas', DEFAULTS.hours, 0.5, MAX_HOURS) * 4) / 4,
+    budget: Math.round(read('pesos', DEFAULTS.budget, 100, MAX_BUDGET) / 50) * 50,
     car: {
       kmPerLiter: read('kml', DEFAULTS.car.kmPerLiter, 3, 60),
       pesosPerLiter: read('litro', DEFAULTS.car.pesosPerLiter, 5, 60),
     },
-    site: q.get('lugar') ?? undefined,
+    site: q.get('lugar') || undefined,
   }
 }
 

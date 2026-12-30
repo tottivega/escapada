@@ -2,6 +2,7 @@ import { Tolls } from './graph.ts'
 import {
   decodeNetwork,
   FERRY,
+  landmasses,
   toGraph,
   UNPAVED,
   type Network,
@@ -23,6 +24,7 @@ let graph: RoutableGraph
 let tolls: Tolls
 let plazaNames: string[]
 let siteNodes: Uint32Array
+let landOf: Uint32Array
 let near: Cut
 let far: Cut
 
@@ -69,6 +71,7 @@ async function load(request: Extract<Request, { type: 'load' }>) {
   const stream = packed.body.pipeThrough(new DecompressionStream('gzip'))
   network = decodeNetwork(new Uint8Array(await new globalThis.Response(stream).arrayBuffer()))
   graph = toGraph(network)
+  landOf = landmasses(network)
   plazaNames = tollData.plazas
   tolls = new Tolls(
     (tollData.tariffs as [number, number, number][]).map(([plaza, entry, car]) => ({
@@ -130,6 +133,9 @@ function sendArrivals(budget: number, fresh: boolean) {
   const places = {
     minutes: largest(all.map((a) => a.minutes)),
     pesos: largest(all.map((a) => a.pesos)),
+    ferry: Uint8Array.from(siteNodes, (node) =>
+      trips.some((t) => landOf[t.origin] !== landOf[node]) ? 1 : 0,
+    ),
   }
   const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0)
   post(
@@ -141,7 +147,13 @@ function sendArrivals(budget: number, fresh: boolean) {
       took: sum(trips.map((t) => t.took)),
       labels: sum(trips.map((t) => t.labels.count)),
     },
-    [times.near.buffer, times.far.buffer, places.minutes.buffer, places.pesos.buffer],
+    [
+      times.near.buffer,
+      times.far.buffer,
+      places.minutes.buffer,
+      places.pesos.buffer,
+      places.ferry.buffer,
+    ],
   )
 }
 

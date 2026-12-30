@@ -25,6 +25,10 @@ export interface Site {
   lat: number
   /** Wikipedias with an article about it. */
   fame: number
+  /** Kilometers from the end of the road to the place, when it is at least one. */
+  beyond: number
+  /** Those kilometers are over water. */
+  boat: boolean
 }
 
 export interface Photo {
@@ -59,7 +63,9 @@ export async function loadPlaces(): Promise<{ towns: Town[]; sites: Site[] }> {
       capitals: string[]
       towns: [string, string, number, number, number, number, string][]
     }>('data/towns.json'),
-    json<[string, string, Category, number, number, number, number][]>('data/sites.json'),
+    json<
+      [string, string, Category, number, number, number, number, beyond?: number, boat?: 1][]
+    >('data/sites.json'),
   ])
   const capitals = new Set(towns.capitals)
   return {
@@ -74,7 +80,7 @@ export async function loadPlaces(): Promise<{ towns: Town[]; sites: Site[] }> {
       capital: capitals.has(key),
       state: towns.states[key.slice(0, 2)],
     })),
-    sites: sites.map(([id, name, category, node, lon, lat, fame]) => ({
+    sites: sites.map(([id, name, category, node, lon, lat, fame, beyond = 0, boat]) => ({
       id,
       name,
       category,
@@ -82,6 +88,8 @@ export async function loadPlaces(): Promise<{ towns: Town[]; sites: Site[] }> {
       lon,
       lat,
       fame,
+      beyond,
+      boat: boat === 1,
     })),
   }
 }

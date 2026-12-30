@@ -12,7 +12,7 @@ import type { Category } from '../data/places.ts'
 import { matchForecast, suggest } from '../data/suggest.ts'
 import { Engine } from '../engine/client.ts'
 import { MAX_BUDGET, MAX_HOURS, type Roads, type RouteOption } from '../engine/protocol.ts'
-import { number, preferredLanguage, TEXT, type Language } from '../i18n.ts'
+import { number, preferredLanguage, rememberLanguage, TEXT, type Language } from '../i18n.ts'
 import { RoadMap, type Padding } from '../map/map.ts'
 import { Controls } from './Controls.tsx'
 import { Detail } from './Detail.tsx'
@@ -33,6 +33,7 @@ export function App() {
   const [stories, setStories] = useState<Stories | null>(null)
   const [ready, setReady] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
+  const [noMap, setNoMap] = useState(false)
   /** One town, or two when people want to meet. */
   const [origins, setOrigins] = useState<Town[]>([])
   const [hours, setHours] = useState(linked.hours)
@@ -44,6 +45,7 @@ export function App() {
   const [forecast, setForecast] = useState<TownForecast[] | 'down' | null>(null)
   const [minutes, setMinutes] = useState<Float32Array | null>(null)
   const [costs, setCosts] = useState<Float32Array | null>(null)
+  const [ferry, setFerry] = useState<Uint8Array | null>(null)
   const [speed, setSpeed] = useState<{ labels: number; took: number } | null>(null)
   const [chosen, setChosen] = useState<number | null>(null)
   const [options, setOptions] = useState<RouteOption[][] | null>(null)
@@ -71,10 +73,11 @@ export function App() {
     const client = new Engine({
       onLoaded: (loaded) => roadsArrived(loaded),
       onArrivals: (answer) => {
-        map.current!.setTimes(answer.times, answer.fresh)
+        map.current?.setTimes(answer.times, answer.fresh)
         if (answer.fresh) frameNow.current = true
         setMinutes(answer.places.minutes)
         setCosts(answer.places.pesos)
+        setFerry(answer.places.ferry)
         setSpeed({ labels: answer.labels, took: answer.took })
       },
       onRoutes: (node, found) => {
@@ -96,13 +99,24 @@ export function App() {
       const linkedSite = loaded.sites.findIndex((s) => s.id === linked.site)
       if (linkedSite >= 0) setChosen(linkedSite)
       const roadMap = await RoadMap.create(container.current!, loaded.towns, loaded.sites, {
-        onSite: (index) => setChosen(index),
-        onTown: (index) => setOrigins(([, ...others]) => [loaded.towns[index], ...others]),
+        onSite: (index) => open(index),
+        onTown: (index) =>
+          setOrigins(([, friend]) => {
+            const town = loaded.towns[index]
+            return friend && friend !== town ? [town, friend] : [town]
+          }),
+      }).catch((error) => {
+        // Without a graphics card there is no map, but the list does not need one.
+        console.error('map', error)
+        return null
       })
-      if (gone) return roadMap.map.remove()
+      if (gone) return roadMap?.map.remove()
       map.current = roadMap
-      roadMap.setRoads(await roads)
-      if (!gone) setReady(true)
+      setNoMap(!roadMap)
+      const network = await roads
+      if (gone) return
+      roadMap?.setRoads(network)
+      setReady(true)
     }
     start().catch((error) => setFailure(String(error)))
     // The map is useful without photos, so nothing waits for them.
@@ -128,7 +142,20 @@ export function App() {
   // The page scrolls on phones, and only the panel on bigger screens.
   const scroller = () => (innerWidth <= 760 ? document.documentElement : panel.current!)
   const listPosition = useRef(0)
+  /** What was focused in the list when a place opened. */
+  const opener = useRef<HTMLElement | null>(null)
+  const isOpen = useRef(false)
+  const open = (site: number) => {
+    if (!isOpen.current) {
+      listPosition.current = scroller().scrollTop
+      const focused = document.activeElement
+      opener.current = panel.current!.contains(focused) ? (focused as HTMLElement) : null
+    }
+    setChosen(site)
+  }
   useLayoutEffect(() => {
+    isOpen.current = chosen !== null
+    if (chosen === null) opener.current?.focus({ preventScroll: true })
     scroller().scrollTop = chosen === null ? listPosition.current : 0
   }, [chosen])
 
@@ -151,7 +178,7 @@ export function App() {
 
   useEffect(() => {
     if (!ready || !origins.length) return
-    map.current!.setOrigins(origins)
+    map.current?.setOrigins(origins)
     engine.current!.setOrigins(
       origins.map((o) => o.node),
       pesosPerKm,
@@ -278,7 +305,7 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.lang = language
-    localStorage.setItem('language', language)
+    rememberLanguage(language)
   }, [language])
 
   return (
@@ -353,6 +380,7 @@ export function App() {
               order={shown}
               minutes={minutes}
               costs={costs!}
+              ferry={ferry!}
               kinds={kinds}
               onKind={(kind) => {
                 const next = new Set(kinds)
@@ -365,10 +393,7 @@ export function App() {
               onDay={setPickedDay}
               weatherDown={forecast === 'down'}
               skyAt={skyAt}
-              onChoose={(site) => {
-                listPosition.current = scroller().scrollTop
-                setChosen(site)
-              }}
+              onChoose={open}
             />
           </>
         )}
@@ -383,7 +408,9 @@ export function App() {
           </p>
         </footer>
       </div>
-      <div className="map" ref={container} />
+      <div className="map" ref={container}>
+        {noMap && <p>{t.noMap}</p>}
+      </div>
     </main>
   )
 }

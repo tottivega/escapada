@@ -28,14 +28,16 @@ export interface RoadTimes {
 }
 
 /**
- * The recommended route to each sight: affordable, and the best value among the fastest ones. With two origins, the numbers of whoever takes longer
- * and of whoever pays more.
+ * The recommended route to each sight: affordable, and the best value among the fastest ones. With two
+ * origins, the numbers of whoever takes longer and of whoever pays more.
  */
 export interface PlaceArrivals {
   /** Minutes to each sight, in the order of sites.json. Infinity when out of budget. */
   minutes: Float32Array
   /** Tolls and fuel for that route, there and back. */
   pesos: Float32Array
+  /** 1 where no road goes, only a ferry. */
+  ferry: Uint8Array
 }
 
 /** One way to get somewhere. None is both faster and cheaper than another. */

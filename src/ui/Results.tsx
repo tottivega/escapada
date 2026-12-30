@@ -17,6 +17,7 @@ interface Props {
   order: number[]
   minutes: Float32Array
   costs: Float32Array
+  ferry: Uint8Array
   kinds: ReadonlySet<Category>
   onKind(kind: Category): void
   onAllKinds(): void
@@ -78,6 +79,7 @@ export function Results(p: Props) {
         {p.order.slice(0, count).map((i) => {
           const site = p.sites[i]
           const sky = p.skyAt(i)
+          const extra = site.boat ? t.plusBoat : p.ferry[i] ? t.plusFerry : ''
           return (
             <li key={site.id}>
               <button onClick={() => p.onChoose(i)}>
@@ -96,6 +98,7 @@ export function Results(p: Props) {
                 <span className="time">
                   {duration(p.minutes[i])}
                   <small>{pesos(p.costs[i])}</small>
+                  {extra && <small>{extra}</small>}
                 </span>
               </button>
             </li>

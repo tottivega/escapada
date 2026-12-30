@@ -27,6 +27,7 @@ interface Place {
 }
 
 interface Known {
+  key?: string
   name: string
   category: Category
   lon: number
@@ -43,6 +44,9 @@ const fileOf = (url: string) => decodeURIComponent(url.split('/').at(-1)!).repla
 /** Locality, municipality, human settlement, city, town, state, big city, borough, village. */
 const SETTLEMENT =
   /^(Q20202352|Q1952852|Q486972|Q515|Q3957|Q15149663|Q1549591|Q4119149|Q1637706|Q532|Q3301053)$/
+
+/** Querétaro is also a state. */
+const STATE = 'Q15149663'
 
 /** Kinds of place worth adding, with how many Wikipedias it takes. */
 const WORTH: [category: Category, fame: number, types: string[]][] = [
@@ -68,14 +72,14 @@ const WORTH: [category: Category, fame: number, types: string[]][] = [
 
 /** Closed volcano, sealed cave, lakes that dried up, and a hill of antennas. */
 const NOT_A_TRIP =
-  /^(Popocat|Cueva de los cristales|Lago de (Texcoco|Chalco)$|Laguna de Mayr|Cerro del Chiquihuite|Campo volc)/
+  /^(Popocat|Isla Tiburón|Cueva de los cristales|Lago de (Texcoco|Chalco)$|Laguna de Mayr|Cerro del Chiquihuite|Campo volc)/
 
 /** An article a museum can be about. Site museums are named after ruins that have their own. */
 const HOUSES = /museo|museum|palacio|castillo|casa|convento|colegio|acuario|galer|faro/i
 
 /** How far apart two maps may put the same place, in km. Big things have vague centers. */
 const REACH: Record<Category, number> = {
-  town: 4,
+  town: 12,
   beach: 3,
   water: 3,
   nature: 10,
@@ -128,16 +132,16 @@ export function findStories(sites: Known[]): {
     for (const place of places) {
       if (Math.abs(place.lat - site.lat) > 0.1) continue
       const km = kilometers(place, site)
-      if (km > REACH[site.category]) continue
+      const town = site.key?.startsWith('t')
+      if (km > (town ? REACH.town : REACH[site.category])) continue
       const settlement = place.types.some((t) => SETTLEMENT.test(t))
-      if (site.category === 'town' && !settlement) continue
+      if (town && (!settlement || place.types.includes(STATE))) continue
       if (site.category === 'museum' && !HOUSES.test(place.names.join() + place.story.article))
         continue
       const likeness = Math.max(0, ...place.names.map((name) => similarName(name, site.name)))
       if (!likeness) continue
       // Some islands are also a town, like Holbox.
-      if (settlement && site.category !== 'town' && !(site.category === 'beach' && likeness === 1))
-        continue
+      if (settlement && !town && !(site.category === 'beach' && likeness === 1)) continue
       // Between equally good names, the famous one.
       const score = likeness + Math.min(place.story.fame, 50) / 200 - km / 100
       pairs.push({ site: i, place, score })
@@ -164,8 +168,12 @@ export function findStories(sites: Known[]): {
     const [category] = worth
     // Temples inside a known site, or the same lake under two names.
     const close = category === 'ruins' ? 2 : 0.3
-    if (sites.some((s) => s.category === category && kilometers(s, place) < close)) return []
-    const name = article.replace(/ \(.*\)$/, '').replace(/^Zona arqueológica de /, '')
+    const isClose = (s: Known) =>
+      s.category === category && !s.key?.startsWith('t') && kilometers(s, place) < close
+    if (sites.some(isClose)) return []
+    const short = article.replace(/ \(.*\)$/, '').replace(/^Zona arqueológica de /, '')
+    // Not the town of the same name, which is 1,000 km away.
+    const name = place.id === 'Q848571' ? 'Islas Todos Santos' : short
     return [{ id: place.id, name, category, lon: place.lon, lat: place.lat, story: place.story }]
   })
   return { stories, missing }

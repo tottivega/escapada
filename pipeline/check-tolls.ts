@@ -26,11 +26,23 @@ network.plaza.forEach((plaza, link) => plaza && linkOf.set(plaza, link))
 // The prices come straight from INEGI, before anything this project does to them.
 const { plazas, tariffs } = loadAttachments()
 const numberOf = new Map(plazas.map((p, i) => [p.id, i + 1]))
+const charged = new Map(tariffs.map((t) => [`${t.plaza} ${t.entry}`, t.car]))
 const byEntry = new Map<number, [plaza: number, price: number][]>()
+let noTrip = 0
+let prepaid = 0
 for (const t of tariffs) {
+  if (t.plaza === t.entry) continue
+  // Zero means paid at the entrance, and a refund larger than what the entrance charged is a discount.
+  // What to expect from those is this project's reading, not INEGI's price.
+  if (t.car === 0 || (t.car < 0 && (charged.get(`${t.entry} ${t.entry}`) ?? 0) < -t.car)) {
+    prepaid++
+    continue
+  }
   const [plaza, entry] = [numberOf.get(t.plaza) ?? 0, numberOf.get(t.entry) ?? 0]
-  // Zero means paid at the entrance, and less than that is a refund. Those depend on two booths.
-  if (plaza === entry || t.car <= 0 || !linkOf.has(plaza) || !linkOf.has(entry)) continue
+  if (!linkOf.has(plaza) || !linkOf.has(entry)) {
+    noTrip++
+    continue
+  }
   const list = byEntry.get(entry)
   if (list) list.push([plaza, t.car])
   else byEntry.set(entry, [[plaza, t.car]])
@@ -95,7 +107,11 @@ const confirmed = new Set(direct.filter(isExact).map(pair))
 const turning = trips.filter((t) => t.offRoad > 0)
 const unexplained = turning.filter((t) => !confirmed.has(pair(t)))
 console.log({
-  'listed prices': trips.length,
+  'listed prices': trips.length + noTrip + prepaid,
+  'booths that no trip between towns goes through': noTrip,
+  'paid at the entrance, or a discount': prepaid,
+  checked: trips.length,
+  refunds: trips.filter((t) => t.listed < 0).length,
   exact: direct.filter(isExact).length,
   wrong: direct.filter((t) => !isExact(t)).length,
   'exit across the road, exact from the booth on the right side':

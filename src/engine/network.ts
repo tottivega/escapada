@@ -129,6 +129,17 @@ export interface RoutableGraph extends Graph {
   arcLink: Uint32Array
 }
 
+/** A number for each junction, the same for all that roads connect without a ferry. */
+export function landmasses(n: Network): Uint32Array {
+  const root = Uint32Array.from({ length: n.nodeCount }, (_, i) => i)
+  const find = (node: number) => {
+    while (root[node] !== node) node = root[node] = root[root[node]]
+    return node
+  }
+  for (let i = 0; i < n.linkCount; i++) if (!(n.flags[i] & FERRY)) root[find(n.a[i])] = find(n.b[i])
+  return root.map((_, node) => find(node))
+}
+
 /** Turns links into a graph to search, with forbidden turns applied. */
 export function toGraph(n: Network): RoutableGraph {
   const endOf = (way: number) => (way & 1 ? n.a[way >> 1] : n.b[way >> 1])
@@ -158,7 +169,8 @@ export function toGraph(n: Network): RoutableGraph {
     firstArc: split.first,
     arcHead: head,
     arcTime: Uint32Array.from(way, (w) => n.time[w >> 1]),
-    arcMeters: Uint32Array.from(way, (w) => n.meters[w >> 1]),
+    // Nobody burns gas on a ferry.
+    arcMeters: Uint32Array.from(way, (w) => (n.flags[w >> 1] & FERRY ? 0 : n.meters[w >> 1])),
     arcTicket: Uint8Array.from(way, (w) => (n.flags[w >> 1] & TICKET ? 1 : 0)),
     arcPlaza: Uint16Array.from(way, (w) => n.plaza[w >> 1]),
     arcLink: way,

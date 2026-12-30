@@ -2,7 +2,6 @@
 import type { Category } from '../src/data/places.ts'
 
 const BY_SUBCLASS: Record<string, Category> = {
-  'Pueblo Mágico': 'town',
   'Zona Arqueológica': 'ruins',
   Ruinas: 'ruins',
   Balneario: 'water',
@@ -118,13 +117,17 @@ const CORRECTIONS: Record<string, string> = {
   'Sian Kan': "Sian Ka'an",
 }
 
-/** Names come with the category in front ("Pueblo Mágico Tepoztlán") and some in capitals. */
+/** Some places have no name, and some say in their name that they are closed. */
+export const isOpen = (name: string) => !/^N\/D$|\bcerrad[oa]\b|remodelaci[oó]n/i.test(name)
+
+/** Names come with the category in front ("Zona Arqueológica de Tula") and some in lowercase. */
 export function tidyName(name: string): string {
   const short = name
-    .replace(
-      /^(pueblo mágico( de)?|pueblo con encanto( de)?|zona arqueológica( de)?|área natural protegida) /i,
-      '',
-    )
+    .replace(/(<br>)? *\((abiert|junio-)[^)]*\)/gi, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/,? (S\. ?A\. de C\. ?V\.|A\. ?C\.)$/, '')
+    .replace(/^(Pueblo M[aá]gico )?- /i, '')
+    .replace(/^(zona arqueológica( de)?|área natural protegida) /i, '')
     .replace(/\s+/g, ' ')
     .trim()
   return CORRECTIONS[short] ?? short.charAt(0).toUpperCase() + short.slice(1)

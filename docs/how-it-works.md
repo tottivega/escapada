@@ -49,14 +49,14 @@ mix all of these.
 
 ## 3. From 5.4 million roads to 205,000 links
 
-INEGI's _Red Nacional de Caminos_ has 5,367,826 open roads, down to the last village street. A browser
+INEGI's _Red Nacional de Caminos_ has 5,367,810 open roads, down to the last village street. A browser
 does not need them all, but choosing is harder than it looks.
 
 **What did not work:** keeping highways and avenues and dropping small streets. Real routes use a
 short street here and there to get from one big road to another. Without them, half of the trips out
 of Oaxaca got at least 26 minutes longer.
 
-**What worked:** asking the data. [`usage.ts`](../pipeline/usage.ts) drives from all 4,889 towns to
+**What worked:** asking the data. [`usage.ts`](../pipeline/usage.ts) drives from all 4,913 towns to
 every town and sight within 10 hours, in four styles: as fast as possible, without tolls, and with
 two different opinions about what an hour is worth. Roads nobody used are left out.
 
@@ -74,10 +74,10 @@ so the search does not even know that they exist.
 ## 4. Drawing half a million pieces
 
 The map draws the roads itself, with one [WebGL layer](../src/map/roads-layer.ts) on top of MapLibre.
-Every straight piece of road is one instance of a rectangle: 551,329 of them.
+Every straight piece of road is one instance of a rectangle: 551,769 of them.
 
 - From far away it draws a second copy without the bends that are smaller than a pixel, which leaves
-  212,221 pieces.
+  212,401 pieces.
 - Up close it skips what is off screen. The Hilbert order pays off again here: consecutive pieces are
   neighbors, so a box around each block of 1,024 is enough to tell.
 
@@ -88,6 +88,14 @@ of places, and nothing says that Monte Albán is more of a trip than a village p
 the number of languages with an article about a place is a good measure of fame.
 [`stories.ts`](../pipeline/stories.ts) matches the lists by name and position, and adds famous places
 that both official lists miss.
+
+A place also has to hang from a road, and that is where the first version went wrong. It took the
+closest road for granted, so islands 30 km out at sea looked like a short drive, and towns whose
+center is a pedestrian street, like Taxco and San Miguel de Allende, were not there at all. Now
+[`attach.ts`](../pipeline/attach.ts) looks for the closest road open to cars and remembers how far
+short it stops. If there is water in between, the app says that the rest is by boat, and that the boat
+is not in the bill. [`data.test.ts`](../tests/data.test.ts) checks the files that ship, not only the
+code that makes them.
 
 The list mixes fame, how much of a trip it is, and the weather that day, and the kinds of place take
 turns so that you do not get ten churches in a row.

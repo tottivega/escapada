@@ -21,12 +21,14 @@ And when two people live in different cities, it finds where to meet halfway:
   country, up to 8 hours away: 3.3 million routes from Mexico City in about a second, in your
   browser.
 - **All of Mexico fits in 2.5 MB.** INEGI publishes every road in the country as a 2.9 GB file. A
-  build step drives between all 4,889 towns to learn which roads matter, and packs those.
+  build step drives between all 4,913 towns to learn which roads matter, and packs those.
 - **It knows how Mexican tolls work.** Flat prices, tickets that depend on where you got on, and
-  refunds for leaving early, at 1,110 toll plazas. No direct drive gets the price wrong in the
-  [check against INEGI's list](docs/accuracy.md).
+  refunds for leaving early, at 1,110 toll plazas. In the
+  [check against INEGI's list](docs/accuracy.md), no direct drive gets the price wrong.
 - **The sliders do not wait.** The hours slider is one number in a shader, and the budget slider is
   one pass over routes already found.
+- **It knows where the road ends.** Islands say that the rest is by boat, and that the boat is not in
+  the bill.
 - **There is no backend to speak of.** Static files, and one small function that keeps a copy of the
   weather forecast so that visitors never burden the public service behind it.
 

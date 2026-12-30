@@ -345,6 +345,9 @@ save(
     round(s.lon),
     round(s.lat),
     s.story?.fame ?? 0,
+    // Only for the few places that the road does not reach.
+    ...(s.boat || s.beyond >= 1000 ? [Math.max(1, Math.round(s.beyond / 1000))] : []),
+    ...(s.boat ? [1] : []),
   ]),
 )
 save('stories.json', tellStories())

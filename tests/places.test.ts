@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   categorize,
+  isOpen,
   sameName,
   samePlace,
   similarName,
@@ -34,6 +35,8 @@ const site = (category: Category, fame = 0, more: Partial<Site> = {}): Site => (
   lon: -103,
   lat: 20,
   fame,
+  beyond: 0,
+  boat: false,
   ...more,
 })
 const clear: DayForecast = {
@@ -62,7 +65,13 @@ describe('names', () => {
   })
   it('fixes the names the catalogs get wrong', () => {
     expect(tidyName('Zona Arqueológica de Chichén ltzá')).toBe('Chichén Itzá')
-    expect(tidyName('Pueblo Mágico Tepoztlán')).toBe('Tepoztlán')
+    expect(tidyName('Zona Arqueológica de Tula')).toBe('Tula')
+    expect(tidyName('Sala Tepeyanco<br> (abierto de acuerdo a programación)')).toBe(
+      'Sala Tepeyanco',
+    )
+    expect(tidyName('Hotel Balneario La Cascada, S.A. de C.V.')).toBe('Hotel Balneario La Cascada')
+    expect(isOpen('Museo del Valle de Xico (cerrado temporalmente)')).toBe(false)
+    expect(isOpen('N/D')).toBe(false)
   })
   it('finds beaches among the football fields', () => {
     expect(categorize('Lugar de Esparcimiento', '', 'Playa Balandra')).toBe('beach')
@@ -125,6 +134,10 @@ describe('suggestions', () => {
     const sites = [site('nature', 5), site('nature', 5)]
     const sky = (i: number) => (i === 0 ? { ...clear, rain: 95 } : clear)
     expect(suggest(sites, new Float32Array([90, 90]), 120, sky)).toEqual([1, 0])
+  })
+  it('puts an island behind a place with a road', () => {
+    const sites = [site('beach', 20, { boat: true, beyond: 9 }), site('beach', 15)]
+    expect(suggest(sites, new Float32Array([90, 90]), 120, sunny)).toEqual([1, 0])
   })
   it('does not fill the list with one spot', () => {
     const sites = [site('ruins', 60), site('water', 30), site('water', 5, { lat: 21 })]
