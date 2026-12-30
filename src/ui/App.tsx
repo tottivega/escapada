@@ -1,29 +1,40 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { TownForecast } from '../data/forecast.ts'
-import {
-  loadForecast,
-  loadPlaces,
-  loadStories,
-  type Site,
-  type Stories,
-  type Town,
-} from '../data/load.ts'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { loadPlaces, loadStories, type Site, type Stories, type Town } from '../data/load.ts'
 import type { Category } from '../data/places.ts'
-import { matchForecast, suggest } from '../data/suggest.ts'
+import { suggest } from '../data/suggest.ts'
 import { Engine } from '../engine/client.ts'
-import { MAX_BUDGET, MAX_HOURS, type Roads, type RouteOption } from '../engine/protocol.ts'
+import {
+  MAX_BUDGET,
+  MAX_HOURS,
+  type PlaceArrivals,
+  type Roads,
+  type RouteOption,
+} from '../engine/protocol.ts'
 import { number, preferredLanguage, rememberLanguage, TEXT, type Language } from '../i18n.ts'
 import { RoadMap, type Padding } from '../map/map.ts'
 import { Controls } from './Controls.tsx'
 import { Detail } from './Detail.tsx'
 import { Results } from './Results.tsx'
 import { leavePlace, readLink, writeLink } from './link.ts'
+import { useListPosition } from './use-list-position.ts'
+import { useWeather } from './use-weather.ts'
 
 interface Places {
   towns: Town[]
   sites: Site[]
 }
 
+/**
+ * Everything the page knows, and what happens when it changes:
+ *
+ * 1. Once places, map and roads are in, `ready` lets the origins go to the engine.
+ * 2. The engine answers with `arrivals`: minutes and pesos to every place. Moving the budget asks
+ *    again, and moving the hours does not need to.
+ * 3. Arrivals, hours and weather give the `order` of the list and of the icons on the map.
+ * 4. Opening a place asks the engine for its routes, which come back as `options`.
+ *
+ * The map and the engine live in refs, because they keep their own state.
+ */
 export function App() {
   const linked = useMemo(readLink, [])
   const [language, setLanguage] = useState<Language>(preferredLanguage)
@@ -40,12 +51,8 @@ export function App() {
   const [budget, setBudget] = useState(linked.budget)
   const [car, setCar] = useState(linked.car)
   const [kinds, setKinds] = useState<ReadonlySet<Category>>(new Set())
-  /** Dates like 2026-12-30. Null is the first one there is. */
-  const [pickedDay, setPickedDay] = useState<string | null>(null)
-  const [forecast, setForecast] = useState<TownForecast[] | 'down' | null>(null)
-  const [minutes, setMinutes] = useState<Float32Array | null>(null)
-  const [costs, setCosts] = useState<Float32Array | null>(null)
-  const [ferry, setFerry] = useState<Uint8Array | null>(null)
+  const [arrivals, setArrivals] = useState<PlaceArrivals | null>(null)
+  const minutes = arrivals?.minutes
   const [speed, setSpeed] = useState<{ labels: number; took: number } | null>(null)
   const [chosen, setChosen] = useState<number | null>(null)
   const [options, setOptions] = useState<RouteOption[][] | null>(null)
@@ -75,9 +82,7 @@ export function App() {
       onArrivals: (answer) => {
         map.current?.setTimes(answer.times, answer.fresh)
         if (answer.fresh) frameNow.current = true
-        setMinutes(answer.places.minutes)
-        setCosts(answer.places.pesos)
-        setFerry(answer.places.ferry)
+        setArrivals(answer.places)
         setSpeed({ labels: answer.labels, took: answer.took })
       },
       onRoutes: (node, found) => {
@@ -123,9 +128,6 @@ export function App() {
     loadStories()
       .then(setStories)
       .catch(() => {})
-    loadForecast()
-      .then(setForecast)
-      .catch(() => setForecast('down'))
     return () => {
       gone = true
       client.stop()
@@ -141,25 +143,11 @@ export function App() {
     leavePlace()
   }
 
-  // The page scrolls on phones, and only the panel on bigger screens.
-  const scroller = () => (innerWidth <= 760 ? document.documentElement : panel.current!)
-  const listPosition = useRef(0)
-  /** What was focused in the list when a place opened. */
-  const opener = useRef<HTMLElement | null>(null)
-  const isOpen = useRef(false)
+  const rememberList = useListPosition(panel, chosen)
   const open = (site: number) => {
-    if (!isOpen.current) {
-      listPosition.current = scroller().scrollTop
-      const focused = document.activeElement
-      opener.current = panel.current!.contains(focused) ? (focused as HTMLElement) : null
-    }
+    rememberList()
     setChosen(site)
   }
-  useLayoutEffect(() => {
-    isOpen.current = chosen !== null
-    if (chosen === null) opener.current?.focus({ preventScroll: true })
-    scroller().scrollTop = chosen === null ? listPosition.current : 0
-  }, [chosen])
 
   // The browser's back button closes the place, like it would in any app.
   useEffect(() => {
@@ -195,35 +183,17 @@ export function App() {
   useEffect(() => map.current?.setLimit(hours * 60), [ready, hours])
   useEffect(() => map.current?.setKinds(kinds), [ready, kinds])
 
-  const forecastFor = useMemo(
-    () => (places && Array.isArray(forecast) ? matchForecast(places.sites, forecast) : null),
-    [places, forecast],
-  )
-  // Some towns miss a day, so days go by date and never by position.
-  const days = useMemo(
-    () =>
-      Array.isArray(forecast)
-        ? [...new Set(forecast.flatMap((town) => town.days.map((d) => d.date)))].sort()
-        : [],
-    [forecast],
-  )
-  const day = pickedDay ?? days[0]
-  const skyAt = useCallback(
-    (site: number) =>
-      forecastFor && Array.isArray(forecast)
-        ? forecast[forecastFor[site]]?.days.find((d) => d.date === day)
-        : undefined,
-    [forecastFor, forecast, day],
-  )
+  const weather = useWeather(places?.sites)
+  const { skyAt } = weather
 
   /** Minutes to each place, without the towns where people already are. */
-  const trips = useMemo(() => {
+  const minutesAway = useMemo(() => {
     const home = new Set(origins.map((town) => `t${town.key}`))
     return minutes?.map((time, i) => (home.has(places!.sites[i].id) ? Infinity : time)) ?? null
   }, [places, minutes, origins])
   const order = useMemo(
-    () => (places && trips ? suggest(places.sites, trips, hours * 60, skyAt) : []),
-    [places, trips, hours, skyAt],
+    () => (places && minutesAway ? suggest(places.sites, minutesAway, hours * 60, skyAt) : []),
+    [places, minutesAway, hours, skyAt],
   )
   const shown = useMemo(
     () => (kinds.size ? order.filter((i) => kinds.has(places!.sites[i].category)) : order),
@@ -232,10 +202,10 @@ export function App() {
 
   // The best places win the space on the map. Redrawing them can wait until the slider stops.
   useEffect(() => {
-    if (!trips) return
-    const timer = setTimeout(() => map.current?.setSites(trips, order), 120)
+    if (!minutesAway) return
+    const timer = setTimeout(() => map.current?.setSites(minutesAway, order), 120)
     return () => clearTimeout(timer)
-  }, [trips, order])
+  }, [minutesAway, order])
 
   const padding = useCallback((): Padding => {
     const box = panel.current!.getBoundingClientRect()
@@ -351,7 +321,7 @@ export function App() {
             <p>{t.failed}</p>
             <button onClick={() => location.reload()}>{t.retry}</button>
           </section>
-        ) : !minutes || !places ? (
+        ) : !arrivals || !places ? (
           <section className="notice" aria-live="polite">
             <p>{t.loading}…</p>
           </section>
@@ -371,9 +341,7 @@ export function App() {
                   setPicked(picked.map((old, i) => (i === who ? way : old)))
                 }}
                 budget={budget}
-                forecast={
-                  Array.isArray(forecast) && forecastFor ? forecast[forecastFor[chosen]] : undefined
-                }
+                forecast={weather.nearest?.[chosen]}
                 onBack={close}
                 onLanguage={switchLanguage}
               />
@@ -386,9 +354,9 @@ export function App() {
               sites={places.sites}
               stories={stories}
               order={shown}
-              minutes={minutes}
-              costs={costs!}
-              ferry={ferry!}
+              minutes={arrivals.minutes}
+              costs={arrivals.pesos}
+              ferry={arrivals.ferry}
               kinds={kinds}
               onKind={(kind) => {
                 const next = new Set(kinds)
@@ -396,10 +364,10 @@ export function App() {
                 setKinds(next)
               }}
               onAllKinds={() => setKinds(new Set())}
-              days={days}
-              day={day}
-              onDay={setPickedDay}
-              weatherDown={forecast === 'down'}
+              days={weather.days}
+              day={weather.day}
+              onDay={weather.setDay}
+              weatherDown={weather.isDown}
               skyAt={skyAt}
               onChoose={open}
             />
