@@ -69,6 +69,7 @@ const es = {
   share: 'Copiar enlace',
   copied: 'Enlace copiado',
   car: 'Mi coche',
+  cars: { compact: 'Compacto', sedan: 'Sedán', suv: 'SUV', van: 'Van o pickup' },
   kmPerLiter: 'km por litro',
   pricePerLiter: 'pesos por litro',
   caveat:
@@ -167,6 +168,7 @@ const en: typeof es = {
   share: 'Copy link',
   copied: 'Link copied',
   car: 'My car',
+  cars: { compact: 'Compact', sedan: 'Sedan', suv: 'SUV', van: 'Van or pickup' },
   kmPerLiter: 'km per liter',
   pricePerLiter: 'pesos per liter',
   caveat:

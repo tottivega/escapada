@@ -307,6 +307,36 @@ input[type='range'].hours::-webkit-slider-thumb {
   padding-top: 6px;
 }
 
+.car > .models {
+  gap: 6px;
+  padding-bottom: 4px;
+}
+
+.models button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 6px;
+  border: 2px solid rgb(255 255 255 / 0.35);
+  border-radius: 8px;
+  background: var(--green-dark);
+}
+
+.models button[aria-pressed='true'] {
+  border-color: #fff;
+  background: #fff;
+  color: var(--green);
+}
+
+.models svg {
+  flex: none;
+  height: 19px;
+  fill: currentColor;
+}
+
 .car label {
   display: flex;
   align-items: center;

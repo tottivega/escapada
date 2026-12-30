@@ -2,6 +2,7 @@ import { useId, useRef, useState, type CSSProperties } from 'react'
 import { findTowns, nearestTown, type Town } from '../data/load.ts'
 import { pesos, type Text } from '../i18n.ts'
 import { RAMP } from '../map/ramp.ts'
+import { CarPicture, CARS } from './cars.tsx'
 import type { Car } from './link.ts'
 
 const MIN_HOURS = 0.5
@@ -100,6 +101,25 @@ export function Controls(p: Props) {
         <summary>
           {t.car}: {p.car.kmPerLiter} km/l, {pesos(p.car.pesosPerLiter)}/l
         </summary>
+        <div className="models">
+          {CARS.map(({ kind, kmPerLiter, pictures }) => (
+            <button
+              key={kind}
+              title={`${t.cars[kind]}, ${kmPerLiter} km/l`}
+              aria-label={`${t.cars[kind]}, ${kmPerLiter} km/l`}
+              aria-pressed={p.car.kmPerLiter === kmPerLiter}
+              onClick={(e) => {
+                // Safari does not do it, and would leave a half typed number in the box.
+                e.currentTarget.focus()
+                p.onCar({ ...p.car, kmPerLiter })
+              }}
+            >
+              {pictures.map((picture) => (
+                <CarPicture key={picture} kind={picture} />
+              ))}
+            </button>
+          ))}
+        </div>
         <div>
           <Amount
             label={t.kmPerLiter}
@@ -147,7 +167,7 @@ function Amount(p: {
   onChange(value: number): void
 }) {
   // Typing goes through values that make no sense yet, like an empty box.
-  const [typed, setTyped] = useState(String(p.value))
+  const [typed, setTyped] = useState<string>()
   return (
     <label>
       <input
@@ -156,13 +176,13 @@ function Amount(p: {
         min={p.min}
         max={p.max}
         step={0.1}
-        value={typed}
+        value={typed ?? p.value}
         onChange={(e) => {
           setTyped(e.target.value)
           const value = Number(e.target.value)
           if (value >= p.min && value <= p.max) p.onChange(value)
         }}
-        onBlur={() => setTyped(String(p.value))}
+        onBlur={() => setTyped(undefined)}
       />
       {p.label}
     </label>

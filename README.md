@@ -3,6 +3,8 @@
 **"I have 4 hours and 600 pesos. Where can I go?"** Pick a town in Mexico and the map lights up with
 everywhere you can drive to: tolls and gas included, there and back.
 
+**[Try it: escapada-seven.vercel.app](https://escapada-seven.vercel.app)** (in Spanish and English)
+
 ![Roads lighting up from Mexico City as the hours grow, then dimming as the budget shrinks](docs/media/escapada.webp)
 
 Then it suggests where to go: ruins, beaches, _pueblos mágicos_ (small towns that the government
@@ -51,7 +53,8 @@ Mexico publishes remarkable data that few people use. This map is made of:
 | [Wikidata](https://www.wikidata.org) and [Commons](https://commons.wikimedia.org)        | Fame, descriptions and photos                    |
 
 Public services come and go, so a robot knocks on 16 of them once a day and
-[writes down who answers](public/data/status.json). The site has a page for it. The culture
+[writes down who answers](public/data/status.json). The site has [a page for
+it](https://escapada-seven.vercel.app/estado.html). The culture
 ministry's list of ruins, by the way, spells its most famous one "Chichén ltzá", with a lowercase L.
 
 ## Run it yourself

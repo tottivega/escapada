@@ -92,6 +92,30 @@ test('a place costs the same in the list and on its page, and back closes it', a
   await expect(page).toHaveTitle('Escapada: ¿a dónde llego?')
 })
 
+test('picking a car by its picture changes the bill, and the exact number can still be typed', async ({
+  page,
+}) => {
+  await page.goto('/?horas=3&pesos=1200')
+  await expect(places(page).first()).toBeVisible()
+  const start = await found(page)
+  const suv = page.getByRole('button', { name: 'SUV, 10 km/l' })
+  const sedan = page.getByRole('button', { name: 'Sedán, 13 km/l' })
+  await expect(suv).toBeHidden()
+  await page.getByText('Mi coche').click()
+  await expect(sedan).toHaveAttribute('aria-pressed', 'true')
+  const typed = page.getByLabel('km por litro')
+  await typed.fill('')
+  await suv.click()
+  await expect(suv).toHaveAttribute('aria-pressed', 'true')
+  await expect(sedan).toHaveAttribute('aria-pressed', 'false')
+  await expect(typed).toHaveValue('10')
+  await expect(page).toHaveURL(/kml=10/)
+  await expect.poll(() => found(page)).toBeLessThan(start)
+  await typed.fill('17.5')
+  await expect(page.locator('.models [aria-pressed=true]')).toHaveCount(0)
+  await expect.poll(() => found(page)).toBeGreaterThan(start)
+})
+
 test('two people only see what both can reach', async ({ page }) => {
   await page.goto(`/?desde=${LA_PAZ}&horas=4&pesos=2500`)
   await expect(places(page).first()).toBeVisible()

@@ -106,5 +106,26 @@ the first thing to try there, because it decides how many routes are kept.
   large part of the cost and INEGI does not say how much it is.
 - **Opening hours.** Places that the culture ministry marks as closed are left out, and nothing else
   is known about schedules.
-- **Your car.** Fuel is distance times what you set under "My car". Mountains drink more.
+- **Your car.** Fuel is distance times what you set under "My car", where the pictures are [typical
+  cars](#typical-cars). Mountains drink more.
 - **Safety, closures and landslides.** The map has no data about them. Ask before you go.
+
+## Typical cars
+
+Few people know how far their car goes on a liter, so "My car" has a picture for each type:
+
+| Car           | In the laboratory | In the app |
+| ------------- | ----------------: | ---------: |
+| Compact       |         21.8 km/l |    15 km/l |
+| Sedan         |         19.2 km/l |    13 km/l |
+| SUV           |         15.1 km/l |    10 km/l |
+| Van or pickup |         11.4 km/l |     8 km/l |
+
+The laboratory column comes from the [2023 catalogue of
+Conuee](https://www.gob.mx/cms/uploads/attachment/file/913595/Cat_logo_de_Rendimientos_2023_mayo2024.pdf),
+the energy saving commission. It is the median of 7 small city cars, 18 sedans, 17 SUVs and 18 vans
+and pickups, picked by hand among the well-known ones, without hybrids or diesels.
+
+Nobody gets those numbers on the road, and the catalogue says so. The app takes 13 km/l for a sedan,
+which is an estimate and not a measurement, and lowers the others in the same proportion, rounded to
+whole numbers. Compacts vary the most, from 17 to 22 in the laboratory.
