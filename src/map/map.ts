@@ -216,11 +216,15 @@ export class RoadMap {
         'circle-stroke-width': 3,
       },
     })
+    // Circles do not keep labels away, so an invisible icon does.
+    map.addImage('space', { width: 24, height: 24, data: new Uint8Array(24 * 24 * 4) })
     map.addLayer({
       id: 'origin-name',
       type: 'symbol',
       source: 'origin',
       layout: {
+        'icon-image': 'space',
+        'icon-allow-overlap': true,
         'text-field': ['get', 'name'],
         'text-font': FONT,
         'text-size': 16,
