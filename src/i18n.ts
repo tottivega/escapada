@@ -3,6 +3,7 @@ import type { Category } from './data/places.ts'
 export type Language = 'es' | 'en'
 
 const es = {
+  title: 'Escapada: ¿a dónde llego?',
   from: 'Desde',
   andFrom: 'Y desde',
   meet: '¿Nos vemos a medio camino?',
@@ -98,6 +99,7 @@ const SKIES: Record<string, string> = {
 }
 
 const en: typeof es = {
+  title: 'Escapada: where can I get to?',
   from: 'From',
   andFrom: 'And from',
   meet: 'Meet someone halfway?',

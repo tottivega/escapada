@@ -285,6 +285,11 @@ export function App() {
     rememberLanguage(language)
   }, [language])
 
+  const placeName = chosen === null ? undefined : places?.sites[chosen].name
+  useEffect(() => {
+    document.title = placeName ? `${placeName} · Escapada` : t.title
+  }, [placeName, t])
+
   return (
     <main className={chosen === null ? undefined : 'place'}>
       <div className="panel" ref={panel}>

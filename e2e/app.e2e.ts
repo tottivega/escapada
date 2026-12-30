@@ -80,6 +80,7 @@ test('a place costs the same in the list and on its page, and back closes it', a
   await expect(way).toContainText(pesos)
   await expect(page.locator('.receipt .total')).toContainText(pesos)
   await expect(page).toHaveURL(/lugar=/)
+  await expect(page).toHaveTitle(`${name} · Escapada`)
   // The free road stays free in Google Maps.
   const maps = page.getByRole('link', { name: 'Google Maps' })
   await page.locator('.ways button').last().click()
@@ -88,6 +89,7 @@ test('a place costs the same in the list and on its page, and back closes it', a
   await page.goBack()
   await expect(places(page).first()).toBeVisible()
   await expect(page).not.toHaveURL(/lugar=/)
+  await expect(page).toHaveTitle('Escapada: ¿a dónde llego?')
 })
 
 test('two people only see what both can reach', async ({ page }) => {
