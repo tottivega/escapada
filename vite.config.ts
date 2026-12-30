@@ -19,8 +19,26 @@ function api(): Plugin {
   }
 }
 
+/** Link previews need full addresses, which are only known when Vercel builds the site. */
+function previews(): Plugin {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  return {
+    name: 'previews',
+    transformIndexHtml: () =>
+      host
+        ? Object.entries({
+            'og:type': 'website',
+            'og:image': `https://${host}/preview.jpg`,
+            'og:image:width': '1200',
+            'og:image:height': '630',
+            'twitter:card': 'summary_large_image',
+          }).map(([property, content]) => ({ tag: 'meta', attrs: { property, content } }))
+        : [],
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), api()],
+  plugins: [react(), api(), previews()],
   worker: { format: 'es' },
   build: {
     chunkSizeWarningLimit: 1500,

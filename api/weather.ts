@@ -1,5 +1,5 @@
 import { gunzipSync } from 'node:zlib'
-import { compactForecast } from '../src/data/forecast.ts'
+import type { TownForecast } from '../src/data/forecast.ts'
 
 const SMN = 'https://smn.conagua.gob.mx/tools/GUI/webservices/?method=1'
 
@@ -34,4 +34,32 @@ export async function GET(): Promise<Response> {
       { headers: { 'CDN-Cache-Control': 'public, s-maxage=300' } },
     )
   }
+}
+
+type Row = Record<string, string>
+
+/** SMN sends 9,852 rows of 19 columns, one per town and day. The map needs a fraction of that. */
+export function compactForecast(rows: Row[]): TownForecast[] {
+  const towns = new Map<string, TownForecast>()
+  for (const r of rows) {
+    const lat = Number(r.lat)
+    const lon = Number(r.lon)
+    const max = Number(r.tmax)
+    const min = Number(r.tmin)
+    // A town with missing numbers is left out instead of showing up as 0 degrees.
+    if (![lat, lon, max, min].every(Number.isFinite) || !r.dloc || r.tmax === '') continue
+    const key = `${r.ides}-${r.idmun}`
+    let town = towns.get(key)
+    if (!town) towns.set(key, (town = { lat, lon, days: [] }))
+    town.days.push({
+      date: `${r.dloc.slice(0, 4)}-${r.dloc.slice(4, 6)}-${r.dloc.slice(6, 8)}`,
+      min: Math.round(min),
+      max: Math.round(max),
+      rain: Math.round(Number(r.probprec) || 0),
+      gust: Math.round(Number(r.raf) || 0),
+      sky: r.desciel,
+    })
+  }
+  for (const t of towns.values()) t.days.sort((a, b) => a.date.localeCompare(b.date))
+  return [...towns.values()]
 }

@@ -11,11 +11,12 @@ export interface RoadPieces {
   rank: Uint8Array
 }
 
+/** The fastest affordable route to each sight. */
 export interface PlaceArrivals {
   /** Minutes to each sight, in the order of sites.json. Infinity when out of budget. */
-  sites: Float32Array
-  /** Minutes to each town. */
-  towns: Float32Array
+  minutes: Float32Array
+  /** Tolls and fuel for that route, there and back. */
+  pesos: Float32Array
 }
 
 /** One way to get somewhere. None is both faster and cheaper than another. */
@@ -34,7 +35,7 @@ export interface RouteOption {
 }
 
 export type Request =
-  | { type: 'load'; base: string; siteNodes: Uint32Array; townNodes: Uint32Array }
+  | { type: 'load'; base: string; siteNodes: Uint32Array }
   | { type: 'origin'; node: number; pesosPerKm: number; budget: number }
   | { type: 'budget'; budget: number }
   | { type: 'routes'; node: number; budget: number }

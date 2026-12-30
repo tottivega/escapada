@@ -41,6 +41,7 @@ export function App() {
   const [day, setDay] = useState(0)
   const [forecast, setForecast] = useState<TownForecast[] | 'down' | null>(null)
   const [minutes, setMinutes] = useState<Float32Array | null>(null)
+  const [costs, setCosts] = useState<Float32Array | null>(null)
   const [speed, setSpeed] = useState<{ labels: number; took: number } | null>(null)
   const [chosen, setChosen] = useState<number | null>(null)
   const [options, setOptions] = useState<RouteOption[] | null>(null)
@@ -73,7 +74,8 @@ export function App() {
         },
         onArrivals: (answer) => {
           roadMap.setTimes(answer.times, answer.fresh)
-          setMinutes(answer.places.sites)
+          setMinutes(answer.places.minutes)
+          setCosts(answer.places.pesos)
           setSpeed({ labels: answer.labels, took: answer.took })
         },
         onRoutes: (_node, found) => {
@@ -82,10 +84,7 @@ export function App() {
         onFailed: setFailure,
       })
       engine.current = client
-      client.load(
-        Uint32Array.from(loaded.sites, (s) => s.node),
-        Uint32Array.from(loaded.towns, (town) => town.node),
-      )
+      client.load(Uint32Array.from(loaded.sites, (s) => s.node))
       if (linked.site) {
         const index = loaded.sites.findIndex((s) => s.id === linked.site)
         if (index >= 0) setChosen(index)
@@ -274,6 +273,7 @@ export function App() {
             stories={stories}
             order={shown}
             minutes={minutes}
+            costs={costs!}
             kinds={kinds}
             onKind={(kind) => {
               const next = new Set(kinds)

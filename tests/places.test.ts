@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { categorize, sameName, similarName, tidyName } from '../pipeline/sights.ts'
-import { compactForecast, niceness, type DayForecast } from '../src/data/forecast.ts'
+import { compactForecast } from '../api/weather.ts'
+import { niceness, type DayForecast } from '../src/data/forecast.ts'
 import { findTowns, nearestTown, type Site, type Town } from '../src/data/load.ts'
 import type { Category } from '../src/data/places.ts'
 import { matchForecast, suggest } from '../src/data/suggest.ts'

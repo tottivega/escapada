@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { DayForecast } from '../data/forecast.ts'
 import type { Photo, Site, Stories } from '../data/load.ts'
 import type { Category } from '../data/places.ts'
-import { duration, number, type Language, type Text } from '../i18n.ts'
+import { duration, number, pesos, type Language, type Text } from '../i18n.ts'
 import { Pictogram } from './icons.tsx'
 
 interface Props {
@@ -12,6 +12,7 @@ interface Props {
   stories: Stories | null
   order: number[]
   minutes: Float32Array
+  costs: Float32Array
   kinds: ReadonlySet<Category>
   available: readonly Category[]
   onKind(kind: Category): void
@@ -73,7 +74,10 @@ export function Results(p: Props) {
                     </small>
                   )}
                 </span>
-                <span className="time">{duration(p.minutes[i])}</span>
+                <span className="time">
+                  {duration(p.minutes[i])}
+                  <small>{pesos(p.costs[i])}</small>
+                </span>
               </button>
             </li>
           )

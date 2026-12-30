@@ -40,8 +40,8 @@ export class Engine {
     this.worker.onerror = (e) => events.onFailed(e.message)
   }
 
-  load(siteNodes: Uint32Array, townNodes: Uint32Array) {
-    this.send({ type: 'load', base: import.meta.env.BASE_URL, siteNodes, townNodes })
+  load(siteNodes: Uint32Array) {
+    this.send({ type: 'load', base: import.meta.env.BASE_URL, siteNodes })
   }
 
   /** Finds everything within reach of a town. */

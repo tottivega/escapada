@@ -28,7 +28,6 @@ let graph: RoutableGraph
 let tolls: Tolls
 let plazaNames: string[]
 let siteNodes: Uint32Array
-let townNodes: Uint32Array
 /** Road piece to link, and how far along the link the piece starts and ends. */
 let pieceLink: Uint32Array
 let pieceSpan: Float32Array
@@ -64,7 +63,6 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
 
 async function load(request: Extract<Request, { type: 'load' }>) {
   siteNodes = request.siteNodes
-  townNodes = request.townNodes
   const [packed, tollData] = await Promise.all([
     fetch(`${request.base}data/network.bin`),
     fetch(`${request.base}data/tolls.json`).then((r) => r.json()),
@@ -131,7 +129,7 @@ function cutPieces(): RoadPieces {
 }
 
 function sendArrivals(budget: number, fresh: boolean) {
-  const { time } = arrivals(labels, network.nodeCount, budget / 2, fuelPerMeter, graph.alias)
+  const { time, label } = arrivals(labels, network.nodeCount, budget / 2, fuelPerMeter, graph.alias)
   const minutes = (node: number) =>
     time[node] === UNREACHED ? Infinity : time[node] / TICKS_PER_MINUTE
 
@@ -148,13 +146,16 @@ function sendArrivals(budget: number, fresh: boolean) {
     }
   }
   const places = {
-    sites: Float32Array.from(siteNodes, minutes),
-    towns: Float32Array.from(townNodes, minutes),
+    minutes: Float32Array.from(siteNodes, minutes),
+    pesos: Float32Array.from(siteNodes, (node) => {
+      const i = label[node]
+      return i < 0 ? Infinity : 2 * (labels.toll[i] + labels.meters[i] * fuelPerMeter)
+    }),
   }
   post({ type: 'arrivals', fresh, times, places, took: searchTook, labels: labels.count }, [
     times.buffer,
-    places.sites.buffer,
-    places.towns.buffer,
+    places.minutes.buffer,
+    places.pesos.buffer,
   ])
 }
 

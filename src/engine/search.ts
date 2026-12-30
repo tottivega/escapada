@@ -8,7 +8,7 @@ import type { Graph, Tolls } from './graph.ts'
  * search keeps, for every node, all the routes worth keeping: each one cheaper than every route
  * that arrives earlier (the Pareto front).
  *
- * Doing that is cheap thanks to one observation, from the BOA* paper (Hernández et al., 2020):
+ * Doing that is cheap thanks to one observation, from the BOA* paper (Hernández Ulloa et al., 2020):
  * routes come out of the queue ordered by time, so a new arrival at a node can only be useful if it
  * is cheaper than the cheapest one already there. One number per node replaces a scan over its
  * whole list.
