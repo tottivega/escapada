@@ -10,6 +10,7 @@ import {
 import { cutPieces, largest, timesAlong, type Cut } from './pieces.ts'
 import { MAX_BUDGET, MAX_HOURS, type Request, type Response, type RouteOption } from './protocol.ts'
 import { arrivals, search, trace, UNREACHED, type Labels } from './search.ts'
+import { bestValue, HARDLY_LATER, worthShowing, type Way } from './value.ts'
 
 /** Skipping routes that save less than this keeps the search instant. See docs/accuracy.md. */
 const MIN_SAVING = 3
@@ -109,16 +110,20 @@ function sendArrivals(budget: number, fresh: boolean) {
     const minutes = Float32Array.from(time, (t) =>
       t === UNREACHED ? Infinity : t / TICKS_PER_MINUTE,
     )
-    const spent = Float32Array.from(label, (i) =>
-      i < 0 ? Infinity : labels.toll[i] + labels.meters[i] * fuelPerMeter,
-    )
+    const costOf = (i: number) => labels.toll[i] + labels.meters[i] * fuelPerMeter
+    const spent = Float32Array.from(label, (i) => (i < 0 ? Infinity : costOf(i)))
     const metersLeft = spent.map((pesos) => (budget / 2 - pesos) / fuelPerMeter)
     const reach = { minutes, metersLeft }
+    // Roads light up as early as possible, but places show the route that people would take.
+    const best = bestValue(labels, label, graph.alias, costOf, HARDLY_LATER * TICKS_PER_MINUTE)
+    const toSites = Int32Array.from(siteNodes, (node) => best[node])
     return {
       near: timesAlong(near, network, reach, TICKS_PER_MINUTE),
       far: timesAlong(far, network, reach, TICKS_PER_MINUTE),
-      minutes: Float32Array.from(siteNodes, (node) => minutes[node]),
-      pesos: Float32Array.from(siteNodes, (node) => 2 * spent[node]),
+      minutes: Float32Array.from(toSites, (i) =>
+        i < 0 ? Infinity : labels.time[i] / TICKS_PER_MINUTE,
+      ),
+      pesos: Float32Array.from(toSites, (i) => (i < 0 ? Infinity : 2 * costOf(i))),
     }
   })
   const times = { near: largest(all.map((a) => a.near)), far: largest(all.map((a) => a.far)) }
@@ -144,13 +149,6 @@ function sendRoutes(node: number, budget: number) {
   post({ type: 'routes', node, options: trips.map((trip) => waysTo(trip, node, budget)) })
 }
 
-interface Way {
-  label: number
-  minutes: number
-  /** Pesos, one way. */
-  cost: number
-}
-
 /** Every sensible way to get to a node, from fastest to cheapest. */
 function waysTo(trip: Trip, node: number, budget: number): RouteOption[] {
   const { labels, fuelPerMeter } = trip
@@ -164,25 +162,6 @@ function waysTo(trip: Trip, node: number, budget: number): RouteOption[] {
     options.push({ label: i, cost, minutes: labels.time[i] / TICKS_PER_MINUTE })
   }
   return worthShowing(options, budget / 2).map((way) => describe(trip, way.label))
-}
-
-/**
- * The search can keep dozens of routes that differ by a few pesos. People choose between a handful:
- * the fastest, the cheapest, the best within budget, and any in between that save real money.
- */
-function worthShowing(options: Way[], budget: number): Way[] {
-  if (options.length <= 1) return options
-  const within = options.find((o) => o.cost <= budget)
-  const cheapestOne = options[options.length - 1]
-  const shown = [options[0]]
-  for (const o of options.slice(1)) {
-    const last = shown[shown.length - 1]
-    const saves = last.cost - o.cost
-    const isKey = o === within || o === cheapestOne
-    if (isKey ? saves >= 5 : saves >= Math.max(40, last.cost * 0.15)) shown.push(o)
-  }
-  // Nobody pays more to arrive four minutes earlier.
-  return shown.filter((o, i) => i === shown.length - 1 || shown[i + 1].minutes - o.minutes >= 5)
 }
 
 function describe({ labels, fuelPerMeter }: Trip, label: number): RouteOption {

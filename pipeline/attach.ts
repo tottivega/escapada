@@ -217,6 +217,11 @@ if (import.meta.main) {
       node: nodeFor(road, place.lon, place.lat),
     })
   }
+  // An island with no beach within 120 km is in a lake.
+  const beaches = unique.filter((s) => s.category === 'beach' && /^playa /i.test(s.name))
+  for (const site of unique)
+    if (site.category === 'beach' && !beaches.some((b) => near(b, site, 120)))
+      site.category = 'water'
   console.log(`${stories.filter(Boolean).length} stories, ${missing.length} famous places missing`)
 
   // The same volcano comes from INEGI, from its national park and from Wikidata, kilometers apart,

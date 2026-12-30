@@ -28,7 +28,7 @@ export interface RoadTimes {
 }
 
 /**
- * The fastest affordable route to each sight. With two origins, the numbers of whoever takes longer
+ * The recommended route to each sight: affordable, and the best value among the fastest ones. With two origins, the numbers of whoever takes longer
  * and of whoever pays more.
  */
 export interface PlaceArrivals {

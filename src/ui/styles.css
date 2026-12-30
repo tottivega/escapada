@@ -786,17 +786,22 @@ footer p {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 18px;
-    align-items: end;
   }
 
   .dial {
+    display: flex;
+    flex-direction: column;
     margin-top: 12px;
     font-size: 13px;
   }
 
   .dial strong {
-    display: block;
     line-height: 1.2;
+  }
+
+  /* Labels take one line or two, and the sliders stay level. */
+  .dial input {
+    margin-top: auto;
   }
 
   .car {
