@@ -10,10 +10,10 @@ hours:
 
 | Way of driving                |   Trips | Less than 1% longer | Worst | Lost |
 | ----------------------------- | ------: | ------------------: | ----: | ---: |
-| As fast as possible           | 501,862 |         almost 100% |  0.0% |    0 |
+| As fast as possible           | 501,863 |         almost 100% |  0.0% |    0 |
 | Without tolls                 | 370,032 |         almost 100% |  9.0% |    0 |
 | An hour is worth 120 pesos \* | 424,286 |         almost 100% |  4.4% |    0 |
-| An hour is worth 500 pesos \* | 426,044 |         almost 100% |  2.3% |    0 |
+| An hour is worth 500 pesos \* | 426,045 |         almost 100% |  2.3% |    0 |
 
 \* The roads were chosen without ever driving this way, so these two rows are the honest ones.
 
@@ -65,12 +65,13 @@ wrong price.
 
 ## The 3-peso shortcut
 
-At each junction, the search drops a slower route unless it saves at least 3 pesos. Without that rule it has to keep 58
-million routes from Mexico City, which takes 27 seconds. With it, 3.9 million and about one second.
+At each junction, the search drops a slower route unless it saves at least 3 pesos. Without that rule it
+has to keep 58 million routes from Mexico City, which takes 19 seconds. With it, 3.9 million in less than
+one.
 
-Mexico City is the mild case: Guadalajara keeps 6.8 million and takes 2 seconds.
+Mexico City is the mild case: Guadalajara keeps 6.8 million and takes 1.5 seconds.
 
-`npm run data:check` also measures what the rule costs, over 11,285 combinations of budget and sight
+`npm run data:check` also measures what the rule costs, over 11,263 combinations of budget and sight
 from Mexico City, Guadalajara and Oaxaca:
 
 - 96% of the arrival times are the same to within a minute, and 99% to within 7.
@@ -81,11 +82,11 @@ from Mexico City, Guadalajara and Oaxaca:
 
 ## Time and memory
 
-One search from Mexico City takes about a second and 380 MB of memory at its peak, on one core of a
-cloud server. Meeting halfway with Guadalajara keeps two searches and peaks at 640 MB. A laptop has
-room for that. It has not been tried on a phone with little memory, where the browser may close the
-page. Raising the 3 pesos is the first thing to try there, because it is what decides how
-many routes are kept.
+One search from Mexico City takes 0.6 to 0.9 seconds on one core of a cloud server, and the engine peaks
+at 310 MB of memory, half of it for Node and the road network. Meeting halfway with Guadalajara keeps two
+searches and peaks at 540 MB. A laptop has room for that. It has not been tried on a phone with little
+memory, where the browser may close the page. Raising the 3 pesos is the first thing to try there, because
+it decides how many routes are kept.
 
 ## What the map does not know
 

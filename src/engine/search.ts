@@ -39,44 +39,61 @@ export interface Labels {
 
 const NONE = -1
 
-/** Growable columns: the number of labels is not known up front. */
-class Pool {
-  capacity: number
-  count = 0
-  node: Uint32Array
-  time: Uint32Array
-  meters: Uint32Array
-  toll: Float32Array
-  parent: Int32Array
-  ticket: Uint16Array
-  /** Next label in the same queue bucket. */
-  next: Int32Array
+type Column = Uint32Array | Int32Array | Float32Array | Uint16Array
 
-  constructor(capacity: number) {
-    this.capacity = capacity
-    this.node = new Uint32Array(capacity)
-    this.time = new Uint32Array(capacity)
-    this.meters = new Uint32Array(capacity)
-    this.toll = new Float32Array(capacity)
-    this.parent = new Int32Array(capacity)
-    this.ticket = new Uint16Array(capacity)
-    this.next = new Int32Array(capacity)
+/** The same column with room for more. */
+function resize<T extends Column>(column: T, length: number): T {
+  const copy = new (column.constructor as new (length: number) => T)(length)
+  copy.set(length < column.length ? column.subarray(0, length) : column)
+  return copy
+}
+
+/**
+ * Routes that still have to be looked at: one bucket per tenth of a second, each a linked list
+ * (Dial's queue). Slots are used again as soon as they are empty. Millions of routes go through the
+ * queue, and only a few hundred thousand are in it at any time.
+ */
+class Queue {
+  bucket: Int32Array
+  node = new Uint32Array(1 << 16)
+  meters = new Uint32Array(1 << 16)
+  toll = new Float32Array(1 << 16)
+  parent = new Int32Array(1 << 16)
+  ticket = new Uint16Array(1 << 16)
+  next = new Int32Array(1 << 16)
+  private used = 0
+  private empty = NONE
+
+  constructor(maxTime: number) {
+    this.bucket = new Int32Array(maxTime + 1).fill(NONE)
   }
 
-  grow() {
-    this.capacity *= 2
-    const bigger = <T extends Uint32Array | Int32Array | Float32Array | Uint16Array>(old: T): T => {
-      const copy = new (old.constructor as new (n: number) => T)(this.capacity)
-      copy.set(old)
-      return copy
+  /** A slot in the bucket for that time. The caller fills in the rest. */
+  add(time: number): number {
+    let slot = this.empty
+    if (slot !== NONE) this.empty = this.next[slot]
+    else {
+      slot = this.used++
+      if (slot === this.node.length) this.grow()
     }
-    this.node = bigger(this.node)
-    this.time = bigger(this.time)
-    this.meters = bigger(this.meters)
-    this.toll = bigger(this.toll)
-    this.parent = bigger(this.parent)
-    this.ticket = bigger(this.ticket)
-    this.next = bigger(this.next)
+    this.next[slot] = this.bucket[time]
+    this.bucket[time] = slot
+    return slot
+  }
+
+  free(slot: number) {
+    this.next[slot] = this.empty
+    this.empty = slot
+  }
+
+  private grow() {
+    const length = this.node.length * 2
+    this.node = resize(this.node, length)
+    this.meters = resize(this.meters, length)
+    this.toll = resize(this.toll, length)
+    this.parent = resize(this.parent, length)
+    this.ticket = resize(this.ticket, length)
+    this.next = resize(this.next, length)
   }
 }
 
@@ -101,12 +118,22 @@ export function search(
   const cheapestWithTicket = new Float64Array((rows + 1) * columns).fill(Infinity)
   const cell = (node: number, ticket: number) => rowOf[node] * columns + tolls.kindOf[ticket]
 
-  const pool = new Pool(1 << 20)
-  // Dial's queue: one bucket per tenth of a second, each a linked list of labels.
-  const bucket = new Int32Array(maxTime + 1).fill(NONE)
-
-  let settledIds = new Int32Array(1 << 20)
-  let settledCount = 0
+  const queue = new Queue(maxTime)
+  const labels: Labels = {
+    count: 0,
+    node: new Uint32Array(1 << 18),
+    time: new Uint32Array(1 << 18),
+    meters: new Uint32Array(1 << 18),
+    toll: new Float32Array(1 << 18),
+    parent: new Int32Array(1 << 18),
+  }
+  const resizeLabels = (length: number) => {
+    labels.node = resize(labels.node, length)
+    labels.time = resize(labels.time, length)
+    labels.meters = resize(labels.meters, length)
+    labels.toll = resize(labels.toll, length)
+    labels.parent = resize(labels.parent, length)
+  }
 
   const isWorthKeeping = (node: number, ticket: number, money: number) => {
     if (ticket === 0) return money < cheapest[node] - minSaving
@@ -126,40 +153,39 @@ export function search(
     // Ticket holders may still get money back, so they can go over the budget for a while.
     const limit = ticket === 0 ? maxMoney : maxMoney + tolls.largestRefund
     if (money > limit || !isWorthKeeping(node, ticket, money)) return
-    if (pool.count === pool.capacity) pool.grow()
-    const id = pool.count++
-    pool.node[id] = node
-    pool.time[id] = time
-    pool.meters[id] = meters
-    pool.toll[id] = toll
-    pool.ticket[id] = ticket
-    pool.parent[id] = parent
-    pool.next[id] = bucket[time]
-    bucket[time] = id
+    const slot = queue.add(time)
+    queue.node[slot] = node
+    queue.meters[slot] = meters
+    queue.toll[slot] = toll
+    queue.ticket[slot] = ticket
+    queue.parent[slot] = parent
   }
 
   for (const o of origins) push(o.node, o.time, o.meters, 0, 0, NONE)
 
   for (let now = 0; now <= maxTime; now++) {
     // Arcs take at least one tick, so nothing is added to the bucket being emptied.
-    for (let id = bucket[now]; id !== NONE; id = pool.next[id]) {
-      const node = pool.node[id]
-      const ticket = pool.ticket[id]
-      const toll = pool.toll[id]
-      const meters = pool.meters[id]
+    for (let slot = queue.bucket[now], next = NONE; slot !== NONE; slot = next) {
+      next = queue.next[slot]
+      const node = queue.node[slot]
+      const ticket = queue.ticket[slot]
+      const toll = queue.toll[slot]
+      const meters = queue.meters[slot]
+      const parent = queue.parent[slot]
+      queue.free(slot)
       const money = toll + meters * fuelPerMeter
       // A cheaper route may have arrived since this one was queued.
       if (!isWorthKeeping(node, ticket, money)) continue
       if (ticket === 0) cheapest[node] = money
       else cheapestWithTicket[cell(node, ticket)] = money
 
-      if (settledCount === settledIds.length) {
-        const copy = new Int32Array(settledIds.length * 2)
-        copy.set(settledIds)
-        settledIds = copy
-      }
-      const position = settledCount++
-      settledIds[position] = id
+      if (labels.count === labels.node.length) resizeLabels(Math.ceil(labels.count * 1.5))
+      const position = labels.count++
+      labels.node[position] = node
+      labels.time[position] = now
+      labels.meters[position] = meters
+      labels.toll[position] = toll
+      labels.parent[position] = parent
 
       for (let arc = firstArc[node]; arc < firstArc[node + 1]; arc++) {
         let nextToll = toll
@@ -181,22 +207,7 @@ export function search(
     }
   }
 
-  const labels: Labels = {
-    count: settledCount,
-    node: new Uint32Array(settledCount),
-    time: new Uint32Array(settledCount),
-    meters: new Uint32Array(settledCount),
-    toll: new Float32Array(settledCount),
-    parent: new Int32Array(settledCount),
-  }
-  for (let i = 0; i < settledCount; i++) {
-    const id = settledIds[i]
-    labels.node[i] = pool.node[id]
-    labels.time[i] = pool.time[id]
-    labels.meters[i] = pool.meters[id]
-    labels.toll[i] = pool.toll[id]
-    labels.parent[i] = pool.parent[id]
-  }
+  resizeLabels(labels.count)
   return labels
 }
 

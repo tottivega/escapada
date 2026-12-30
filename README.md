@@ -18,7 +18,7 @@ And when two people live in different cities, it finds where to meet halfway:
 
 - **It searches by time and money at once.** The toll road is fast and the free road is cheap, so
   there is no single best route. The engine keeps every route worth keeping, to every junction in the
-  country, up to 8 hours away: 3.9 million routes from Mexico City in about a second, in your
+  country, up to 8 hours away: 3.9 million routes from Mexico City in under a second, in your
   browser.
 - **All of Mexico fits in 2.5 MB.** INEGI publishes every road in the country as a 2.9 GB file. A
   build step drives between all 4,913 towns to learn which roads matter, and packs those.

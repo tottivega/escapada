@@ -19,7 +19,7 @@ number per junction replaces the whole comparison.
 Two more things make it fast enough for a browser:
 
 - The queue is an array with one slot per tenth of a second instead of a heap (Dial's algorithm). With
-  a heap, the same search takes almost twice as long.
+  a heap, the same search takes about twice as long. Slots are used again as soon as they are empty.
 - At each junction, a slower route must save at least 3 pesos to be kept. Those pesos can add up along
   the way, and [the accuracy page](accuracy.md#the-3-peso-shortcut) measures how much.
 
@@ -29,7 +29,7 @@ town and sight is a destination, so there is no estimate, and one search answers
 **Why not something faster?** Contraction hierarchies answer a trip across a continent in under a
 millisecond, but they pay for it by preparing the network for one fixed cost. Here the cost has two
 parts, the toll depends on where you got on, and the question is not one trip but thousands. Precomputed
-tables would need one per town, car and fuel price. A plain search that takes a second, once per
+tables would need one per town, car and fuel price. A plain search that takes under a second, once per
 town, is simpler and needs no server.
 
 Once the search is done, moving the budget slider only takes one pass over the routes it kept,
