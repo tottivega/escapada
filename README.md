@@ -13,7 +13,7 @@ good that day.
 
 ![The place page for a ruin: the fastest, cheapest and toll-free ways to get there, with the bill](docs/media/place.webp)
 
-## Why it is interesting
+## How it works
 
 - **It searches by time and money at once.** The toll road is fast and the free road is cheap, so
   there is no single best route. The engine keeps every route worth keeping, to every junction in
@@ -22,23 +22,17 @@ good that day.
 - **All of Mexico fits in 2.5 MB.** INEGI, Mexico's statistics and mapping agency, publishes every
   road in the country as a 2.9 GB file. A build step drives between all 4,913 towns to learn which
   roads matter, and packs those.
-- **It knows how Mexican tolls work.** Flat prices, tickets that depend on where you got on, and
+- **The price of a toll depends on how you got there.** Flat prices, tickets from where you got on, and
   refunds for leaving early, at 1,111 toll plazas. In the [check against INEGI's
   list](docs/accuracy.md), 94% of the 698 prices that the network covers come out to the cent, and
   the page explains the rest.
 - **The sliders do not search again.** The hours slider is one number in a shader. The budget slider
   goes over the routes already found, in a background thread, in under 0.2 seconds.
-- **It knows where the road ends.** Islands say that the rest is by boat, and that the boat is not
-  in the bill.
-- **There is no backend to speak of.** Static files, and one small function that keeps a copy of the
-  weather forecast so that visitors never burden the public service behind it.
 
-[How it works](docs/how-it-works.md) has the details, and [Accuracy](docs/accuracy.md) says how far
+[docs/how-it-works.md](docs/how-it-works.md) has the details, and [Accuracy](docs/accuracy.md) says how far
 to trust it.
 
 ## Built on public data
-
-Mexico publishes remarkable data that few people use. This map is made of:
 
 | Source                                                                                   | What it gives                                    |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------ |
@@ -48,10 +42,8 @@ Mexico publishes remarkable data that few people use. This map is made of:
 | [Servicio Meteorológico Nacional](https://smn.conagua.gob.mx) (Conagua)                  | Four days of weather for every municipality      |
 | [Wikidata](https://www.wikidata.org) and [Commons](https://commons.wikimedia.org)        | Fame, descriptions and photos                    |
 
-Public services come and go, so a robot knocks on 16 of them once a day and
-[writes down who answers](public/data/status.json). The site has [a page for
-it](https://escapada-seven.vercel.app/estado.html). The culture
-ministry's list of ruins, by the way, spells its most famous one "Chichén ltzá", with a lowercase L.
+A daily job checks 16 public data services and [publishes who
+answers](https://escapada-seven.vercel.app/estado.html).
 
 ## Run it yourself
 
@@ -74,8 +66,8 @@ That downloads 1.2 GB, wants 8 GB of memory, and takes about an hour.
 a real browser, after `npm run build` and `npx playwright install chromium`. `npm run data:check`
 measures accuracy, and needs the files that `npm run data` leaves behind.
 
-Built with TypeScript, React, Vite and MapLibre GL. The routing engine and the road renderer are
-written from scratch.
+Built with TypeScript, React, Vite and MapLibre GL. The routing engine is in
+[src/engine](src/engine), and the road renderer in [src/map](src/map).
 
 ## Before you drive
 

@@ -119,7 +119,7 @@ test('picking a car by its picture changes the bill, and the exact number can st
 test('weather goes by date, not by position', async ({ page }) => {
   await page.goto('/?horas=2&pesos=1000')
   await expect(places(page).first()).toBeVisible()
-  await page.locator('.days button').nth(1).click()
+  await page.getByLabel('Día').selectOption({ index: 1 })
   const skies = await page.locator('.places .name small').allInnerTexts()
   expect(skies.length).toBeGreaterThan(0)
   for (const sky of skies) expect(sky).toContain('31°')
@@ -173,7 +173,7 @@ test('without a graphics card there is no map, but the list works, also from the
   await page.goto(`/?desde=${LA_PAZ}`)
   await expect(page.getByText('No se pudo dibujar el mapa')).toBeVisible()
   // Enter on an untouched box keeps the town.
-  await page.getByRole('combobox').focus()
+  await page.getByRole('combobox', { name: 'Desde' }).focus()
   await page.keyboard.press('Enter')
   await page.keyboard.press('Escape')
   await expect(page).toHaveURL(new RegExp(LA_PAZ))
@@ -217,7 +217,7 @@ test('on a phone, scrolling the list of towns does not pick one', async ({ page 
   await phone.route('**/api/weather', (route) => route.fulfill({ json: { towns: [] } }))
   await phone.goto(`/?desde=${LA_PAZ}`)
   await expect(places(phone).first()).toBeVisible()
-  await phone.getByRole('combobox').tap()
+  await phone.getByRole('combobox', { name: 'Desde' }).tap()
   const puebla = phone.getByRole('option', { name: 'Puebla' }).first()
   const box = (await puebla.boundingBox())!
   const touch = await phone.context().newCDPSession(phone)
@@ -259,7 +259,7 @@ test('an island says that the rest is by boat', async ({ page }) => {
 test('the status page says who answered', async ({ page }) => {
   await page.goto('/estado.html')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    '¿Funcionan los servicios públicos?',
+    '¿Funcionan los sitios de datos públicos?',
   )
   await expect(page.getByText('Pronóstico por municipio')).toBeVisible()
   await expect(page.getByText('Sistema de Información Cultural')).toBeVisible()

@@ -1,4 +1,6 @@
+import type { DayForecast } from '../data/forecast.ts'
 import type { Category } from '../data/places.ts'
+import type { Text } from '../i18n.ts'
 
 /** Pictograms in the style of Mexico's blue tourist signs: white shapes on a 24 by 24 grid. */
 const PICTOGRAMS: Record<Category, string> = {
@@ -38,4 +40,60 @@ export async function plateImage(kind: Category, chosen = false): Promise<ImageD
   const context = canvas.getContext('2d')!
   context.drawImage(image, 0, 0)
   return context.getImageData(0, 0, size, size)
+}
+
+/** Below this chance of rain, the sky is what matters. */
+const WET = 20
+const CLOUD = 'M7 20a4.500 4.500 0 0 1-.4-9A6 6 0 0 1 18 11.600 4.300 4.300 0 0 1 17.700 20z'
+const SMALL_CLOUD = 'M10 21a3.800 3.800 0 0 1-.3-7.600 5 5 0 0 1 9.500.500A3.600 3.600 0 0 1 19 21z'
+const HIGH_CLOUD = 'M7 15.500a4.500 4.500 0 0 1-.4-9A6 6 0 0 1 18 7.100a4.300 4.300 0 0 1-.3 8.400z'
+const RAYS = Array.from({ length: 8 }, (_, i) => i * 45)
+
+function Sun({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <g className="sun">
+      <circle cx={x} cy={y} r={r} />
+      {RAYS.map((turn) => (
+        <path
+          key={turn}
+          d={`M${x} ${y - r - 2}V${y - r - 4.2}`}
+          transform={`rotate(${turn} ${x} ${y})`}
+        />
+      ))}
+    </g>
+  )
+}
+
+/** The weather of a day as a drawing, and the chance of rain when there is one worth telling. */
+export function Weather({ day, t }: { day: DayForecast; t: Text }) {
+  const wet = day.rain >= WET
+  const label = wet ? t.rain(day.rain) : t.sky(day.sky)
+  const partly = day.sky === 'Poco nuboso' || day.sky === 'Medio nublado'
+  const cloudy = day.sky === 'Cielo nublado' || day.sky === 'Cielo cubierto'
+  return (
+    <>
+      <svg className="weather" viewBox="0 0 24 24" role="img" aria-label={label}>
+        <title>{label}</title>
+        {wet ? (
+          <>
+            <path d={HIGH_CLOUD} />
+            <path
+              className="drops"
+              d="M8 18l-1.200 3.500M12.500 18l-1.200 3.500M17 18l-1.200 3.500"
+            />
+          </>
+        ) : cloudy ? (
+          <path d={CLOUD} />
+        ) : partly ? (
+          <>
+            <Sun x={9} y={9} r={3.6} />
+            <path className="front" d={SMALL_CLOUD} />
+          </>
+        ) : (
+          <Sun x={12} y={12} r={4.6} />
+        )}
+      </svg>
+      {wet && <span aria-hidden="true">{day.rain}%</span>}
+    </>
+  )
 }

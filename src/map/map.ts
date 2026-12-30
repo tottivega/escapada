@@ -107,9 +107,7 @@ export class RoadMap {
       },
     })
     map.touchZoomRotate.disableRotation()
-    map.addControl(
-      new AttributionControl({ compact: true, customAttribution: 'INEGI · SIC · SMN' }),
-    )
+    map.addControl(new AttributionControl({ compact: false, customAttribution: 'INEGI' }))
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
     await new Promise<void>((resolve) => map.once('load', () => resolve()))
     const result = new RoadMap(map, towns, sites)
@@ -188,7 +186,7 @@ export class RoadMap {
       layout: {
         'icon-image': ['get', 'kind'],
         'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.55, 8, 0.8, 12, 1],
-        'icon-padding': ['interpolate', ['linear'], ['zoom'], 4, 22, 8, 14, 12, 1],
+        'icon-padding': ['interpolate', ['linear'], ['zoom'], 4, 24, 8, 22, 12, 1],
         'symbol-sort-key': ['get', 'order'],
       },
     })
@@ -203,7 +201,7 @@ export class RoadMap {
         'text-font': FONT,
         'text-size': ['interpolate', ['linear'], ['log10', ['get', 'people']], 4, 11, 6.3, 15],
         'symbol-sort-key': ['-', ['get', 'rank']],
-        'text-padding': 6,
+        'text-padding': 14,
         'text-max-width': 8,
       },
       paint: {

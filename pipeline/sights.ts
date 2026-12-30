@@ -148,6 +148,21 @@ const titleCase = (name: string) =>
 export const isBuilding = (name: string) =>
   /^(?!mirador).*\b(hotel|museo|estatua|torre|monumento a)\b/i.test(name)
 
+/** How empty descriptions begin. */
+const KIND =
+  /^(an? |una? )?(museum|building|mountain|volcano|beach|lake|lagoon|island|church|park|zoo|dam|monument|protected area|archaeological site|museo|edificio|montaña|volcán|playa|lago|laguna|isla|iglesia|parque|zoológico|presa|monumento|palacio|área protegida|(yacimiento|sitio|zona) arqueológic[oa])\b/i
+const PLACE_WORDS =
+  /^(a|and|art|arte|at|ciudad|city|contemporáneo|contemporary|de|del|el|en|estado|in|la|las|los|mexican|mexicano|municipality|municipio|nacional|national|of|state|the|ubicado|y)$/
+
+/** "Museum in Mexico City, Mexico" only repeats the pictogram and the map. */
+function saysOnlyWhere(words: string): boolean {
+  const rest = words.replace(KIND, '')
+  return (
+    rest !== words &&
+    rest.split(/[\s,]+/).every((word) => !word || PLACE_WORDS.test(word) || /^\p{Lu}/u.test(word))
+  )
+}
+
 /** Descriptions in Wikidata are for telling things apart, and most say little to a traveler. */
 export function usefulWords(text: string | undefined, language: 'es' | 'en'): string | undefined {
   const words = text?.trim().replace(/^\.|\.$/g, '')
@@ -158,6 +173,7 @@ export function usefulWords(text: string | undefined, language: 'es' | 'en'): st
     )
   )
     return undefined
+  if (saysOnlyWhere(words)) return undefined
   // Some are in the other language.
   const other = language === 'en' ? /\b(del|de la|ciudad|altura)\b/i : /\b(the|mexicain|of)\b/i
   return other.test(words) ? undefined : words

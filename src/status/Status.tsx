@@ -6,39 +6,37 @@ import { SERVICES } from '../../monitor/services.ts'
 const SHOWN = 60
 
 const es = {
-  title: '¿Funcionan los servicios públicos?',
+  title: '¿Funcionan los sitios de datos públicos?',
   back: 'Volver al mapa',
-  intro:
-    'México publica datos valiosos y gratuitos. Una vez al día tocamos cada puerta y anotamos quién abre. Escapada depende de las que llevan una estrella.',
-  count: (up: number, all: number) => `${up} de ${all} respondieron bien`,
-  last: (day: string) => `Última visita: ${day}`,
+  intro: 'Los revisamos una vez al día. Escapada usa los que tienen estrella.',
+  count: (up: number, all: number) => `${up} de ${all} funcionan`,
+  last: (day: string) => `Última revisión: ${day}`,
   used: 'Escapada lo usa',
   states: {
     up: 'Funciona',
-    wrong: 'Responde otra cosa',
+    wrong: 'Respuesta incorrecta',
     refused: 'Rechaza',
     silent: 'No responde',
   },
   record: (up: number, days: number) => `${up} de ${days} días bien`,
-  none: 'Todavía no hay visitas. La primera será hoy.',
+  none: 'Todavía no hay datos.',
   failed: 'No se pudo cargar el registro.',
   caveat:
-    'Las visitas salen de un servidor de GitHub fuera de México. Algunos sitios solo abren desde el país, así que un rechazo aquí no significa que estén caídos para ti. Es una petición por servicio al día, y otra un minuto después si falla.',
+    'Revisamos desde fuera de México. Algunos sitios solo abren dentro del país, así que quizá a ti sí te funcionen.',
 }
 const en: typeof es = {
-  title: 'Are the public services up?',
+  title: "Are Mexico's public data sites up?",
   back: 'Back to the map',
-  intro:
-    'Mexico publishes valuable data for free. Once a day we knock on every door and write down who opens. Escapada depends on the ones with a star.',
-  count: (up, all) => `${up} of ${all} answered well`,
-  last: (day) => `Last visit: ${day}`,
+  intro: 'Checked once a day. Escapada uses the ones with a star.',
+  count: (up, all) => `${up} of ${all} work`,
+  last: (day) => `Last checked: ${day}`,
   used: 'Escapada uses it',
-  states: { up: 'Works', wrong: 'Sends something else', refused: 'Refuses', silent: 'No answer' },
+  states: { up: 'Works', wrong: 'Wrong response', refused: 'Refuses', silent: 'No answer' },
   record: (up, days) => `Fine on ${up} of ${days} days`,
-  none: 'No visits yet. The first one is today.',
+  none: 'No data yet.',
   failed: 'The record could not load.',
   caveat:
-    'Visits come from a GitHub server outside Mexico. Some sites only open from inside the country, so a refusal here does not mean they are down for you. Each service gets one request a day, and another a minute later if that fails.',
+    'Checked from outside Mexico. Some sites only open inside the country, so they may work for you.',
 }
 
 export function Status() {
@@ -71,6 +69,10 @@ export function Status() {
   const today = days.at(-1)
   const now = (id: string) => (today ? (history as History).days[today][id] : undefined)
 
+  // What fails is the news.
+  const works = (id: string) => (now(id)?.state === 'up' ? 1 : 0)
+  const services = [...SERVICES].sort((a, b) => works(a.id) - works(b.id))
+
   return (
     <main className="status">
       <section className="sign">
@@ -95,7 +97,7 @@ export function Status() {
       {history === 'failed' && <p role="alert">{t.failed}</p>}
       {history && history !== 'failed' && !today && <p>{t.none}</p>}
       <ul className="services">
-        {SERVICES.map((s) => {
+        {services.map((s) => {
           const latest = now(s.id)
           const known = visits(s.id).filter(([, visit]) => visit)
           return (

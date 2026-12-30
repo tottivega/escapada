@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { DayForecast } from '../data/forecast.ts'
 import type { Photo, Site, Stories } from '../data/load.ts'
-import { CATEGORIES, type Category } from '../data/places.ts'
+import { GROUPS, type Category, type Group } from '../data/places.ts'
 import { duration, number, pesos, type Language, type Text } from '../i18n.ts'
-import { Pictogram } from './icons.tsx'
+import { Pictogram, Weather } from './icons.tsx'
 
 interface Props {
   /** Kept in the page while a place is open, so that going back finds the list as it was. */
@@ -19,8 +19,7 @@ interface Props {
   costs: Float32Array
   ferry: Uint8Array
   kinds: ReadonlySet<Category>
-  onKind(kind: Category): void
-  onAllKinds(): void
+  onKinds(kinds: ReadonlySet<Category>): void
   days: string[]
   day?: string
   onDay(day: string): void
@@ -42,17 +41,24 @@ export function Results(p: Props) {
     return () => clearTimeout(timer)
   }, [p.order])
   const staying = useMemo(() => new Set(settled.slice(0, count)), [settled, count])
+  const toggle = (group: Group) => {
+    const next = new Set(p.kinds)
+    for (const kind of GROUPS[group])
+      if (p.kinds.has(group)) next.delete(kind)
+      else next.add(kind)
+    p.onKinds(next)
+  }
 
   return (
     <section className="results" hidden={p.hidden}>
       <div className="kinds" role="group">
-        <button aria-pressed={p.kinds.size === 0} onClick={p.onAllKinds}>
+        <button aria-pressed={p.kinds.size === 0} onClick={() => p.onKinds(new Set())}>
           {t.all}
         </button>
-        {CATEGORIES.map((kind) => (
-          <button key={kind} aria-pressed={p.kinds.has(kind)} onClick={() => p.onKind(kind)}>
-            <Pictogram kind={kind} />
-            {t.categories[kind]}
+        {(Object.keys(GROUPS) as Group[]).map((group) => (
+          <button key={group} aria-pressed={p.kinds.has(group)} onClick={() => toggle(group)}>
+            <Pictogram kind={group} />
+            {t.groups[group]}
           </button>
         ))}
       </div>
@@ -61,13 +67,13 @@ export function Results(p: Props) {
           {p.order.length ? t.within(number(p.order.length)) : p.atMost ? t.nothingEver : t.nothing}
         </h2>
         {p.days.length > 0 && (
-          <div className="days" role="group" aria-label={t.day}>
+          <select aria-label={t.day} value={p.day} onChange={(e) => p.onDay(e.target.value)}>
             {p.days.map((date) => (
-              <button key={date} aria-pressed={date === p.day} onClick={() => p.onDay(date)}>
+              <option key={date} value={date}>
                 {dayName(date, p.language, t)}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
         )}
         {p.weatherDown && <p className="muted">{t.noWeather}</p>}
       </div>
@@ -87,7 +93,7 @@ export function Results(p: Props) {
                   {site.name}
                   {sky && (
                     <small>
-                      {sky.max}°, {sky.rain > 0 ? t.rain(sky.rain) : t.sky(sky.sky)}
+                      {sky.max}° <Weather day={sky} t={t} />
                     </small>
                   )}
                 </span>

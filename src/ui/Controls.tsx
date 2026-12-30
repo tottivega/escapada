@@ -112,8 +112,7 @@ function hoursTrack(hours: number, max: number) {
     `calc(13px + ${(hour - MIN_HOURS) / (max - MIN_HOURS)} * (100% - 26px))`
   const colors = RAMP.map((color, i) => `${color} ${at((i / (RAMP.length - 1)) * max)}`)
   const limit = at(hours)
-  const beyond = 'rgb(0 60 41 / 0.82)'
-  return `linear-gradient(90deg, transparent ${limit}, ${beyond} ${limit}), linear-gradient(90deg, ${colors.join()})`
+  return `linear-gradient(90deg, transparent ${limit}, var(--track) ${limit}), linear-gradient(90deg, ${colors.join()})`
 }
 
 function hoursText(hours: number) {

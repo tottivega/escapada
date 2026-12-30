@@ -10,7 +10,7 @@ import {
   type Roads,
   type RouteOption,
 } from '../engine/protocol.ts'
-import { number, preferredLanguage, rememberLanguage, TEXT, type Language } from '../i18n.ts'
+import { preferredLanguage, rememberLanguage, TEXT, type Language } from '../i18n.ts'
 import { RoadMap, type Padding } from '../map/map.ts'
 import { Controls } from './Controls.tsx'
 import { Detail } from './Detail.tsx'
@@ -56,7 +56,6 @@ export function App() {
   const [kinds, setKinds] = useState<ReadonlySet<Category>>(new Set())
   const [arrivals, setArrivals] = useState<PlaceArrivals | null>(null)
   const minutes = arrivals?.minutes
-  const [speed, setSpeed] = useState<{ labels: number; took: number } | null>(null)
   const [chosen, setChosen] = useState<number | null>(null)
   const [options, setOptions] = useState<RouteOption[] | null>(null)
   /** Which of the options is on the map. */
@@ -86,7 +85,6 @@ export function App() {
         map.current?.setTimes(answer.times, answer.fresh)
         if (answer.fresh) frameNow.current = true
         setArrivals(answer.places)
-        setSpeed({ labels: answer.labels, took: answer.took })
       },
       onRoutes: (node, found) => {
         // The answer may be about a place that was closed in the meantime.
@@ -382,12 +380,7 @@ export function App() {
               costs={arrivals.pesos}
               ferry={arrivals.ferry}
               kinds={kinds}
-              onKind={(kind) => {
-                const next = new Set(kinds)
-                if (!next.delete(kind)) next.add(kind)
-                setKinds(next)
-              }}
-              onAllKinds={() => setKinds(new Set())}
+              onKinds={setKinds}
               days={weather.days}
               day={weather.day}
               onDay={weather.setDay}
@@ -399,7 +392,6 @@ export function App() {
         )}
 
         <footer>
-          {speed && <p>{t.searchTook(number(speed.labels), number(Math.max(1, speed.took)))}</p>}
           <p>{t.caveat}</p>
           <p>{t.sources}</p>
           <p>

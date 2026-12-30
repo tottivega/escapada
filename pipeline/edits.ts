@@ -616,7 +616,7 @@ export const CITIES: Record<string, [name: string, category: Category]> = {
 
 /** What to say about each kind of city, before the name of its state. */
 export const CITY_WORDS: Partial<Record<Category, Words>> = {
-  history: ['Ciudad con mucho que ver en el centro, en', 'City with plenty to see downtown, in'],
+  history: ['Ciudad con centro histórico, en', 'City with a historic center, in'],
   beach: ['Ciudad de playa, en', 'Beach town in'],
   water: ['Pueblo a la orilla del lago, en', 'Lakeside town in'],
   nature: ['Viñedos y restaurantes, en', 'Vineyards and restaurants in'],

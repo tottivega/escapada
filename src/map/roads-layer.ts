@@ -255,10 +255,15 @@ export class RoadsLayer implements CustomLayerInterface {
     for (const [from, to] of runs) this.draw(copy, from, to)
     // Then the halo, on major roads only, and the lit roads on top.
     gl.uniform1i(u.lights, 1)
-    gl.uniform1f(u.glow, 0.2)
-    gl.uniform1f(u.grow, 5 * ratio)
-    for (const [from, to] of runs)
-      if (from < copy.pieces.majorCount) this.draw(copy, from, Math.min(to, copy.pieces.majorCount))
+    // From close by, halos of short bends pile up and look like bristles.
+    const glow = 0.18 * Math.min(1, 8.5 - zoom)
+    if (glow > 0) {
+      gl.uniform1f(u.glow, glow)
+      gl.uniform1f(u.grow, 5 * ratio)
+      for (const [from, to] of runs)
+        if (from < copy.pieces.majorCount)
+          this.draw(copy, from, Math.min(to, copy.pieces.majorCount))
+    }
     gl.uniform1f(u.glow, 0)
     gl.uniform1f(u.grow, ratio * 0.6)
     for (const [from, to] of runs) this.draw(copy, from, to)

@@ -10,6 +10,7 @@
   --line: #2b4041;
   --text: #f4f7f5;
   --muted: #a9bbb8;
+  --track: #599d87;
   --sun: #ffc53d;
   font-family: 'Overpass Variable', 'Highway Gothic', 'Helvetica Neue', Arial, sans-serif;
   font-synthesis: none;
@@ -229,13 +230,13 @@ input[type='range'] {
 input[type='range']::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
-  background: rgb(255 255 255 / 0.35);
+  background: var(--track);
 }
 
 input[type='range']::-moz-range-track {
   height: 6px;
   border-radius: 3px;
-  background: rgb(255 255 255 / 0.35);
+  background: var(--track);
 }
 
 input[type='range']::-webkit-slider-thumb {
@@ -257,19 +258,11 @@ input[type='range']::-moz-range-thumb {
 }
 
 input[type='range'].hours::-webkit-slider-runnable-track {
-  height: 10px;
-  border-radius: 5px;
   background: var(--ramp);
 }
 
 input[type='range'].hours::-moz-range-track {
-  height: 10px;
-  border-radius: 5px;
   background: var(--ramp);
-}
-
-input[type='range'].hours::-webkit-slider-thumb {
-  margin-top: -8px;
 }
 
 .car {
@@ -341,8 +334,7 @@ input[type='range'].hours::-webkit-slider-thumb {
 }
 
 .notice button,
-.more,
-.actions > * {
+.more {
   padding: 10px 14px;
   border: 2px solid var(--line);
   border-radius: 8px;
@@ -365,9 +357,9 @@ input[type='range'].hours::-webkit-slider-thumb {
   gap: 6px;
   min-height: 34px;
   padding: 3px 10px 3px 5px;
-  border: 2px solid var(--line);
+  border: 0;
   border-radius: 8px;
-  background: var(--land);
+  background: none;
   font-size: 14px;
   font-weight: 600;
 }
@@ -377,7 +369,6 @@ input[type='range'].hours::-webkit-slider-thumb {
 }
 
 .kinds button[aria-pressed='true'] {
-  border-color: #fff;
   background: var(--blue);
 }
 
@@ -391,8 +382,61 @@ input[type='range'].hours::-webkit-slider-thumb {
   fill: #fff;
 }
 
+.weather {
+  width: 19px;
+  height: 19px;
+  vertical-align: -4px;
+  fill: #cfdad7;
+}
+
+.weather .sun {
+  fill: var(--sun);
+  stroke: var(--sun);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.weather .sun circle {
+  stroke: none;
+}
+
+/* The cloud cuts a gap out of the sun behind it. */
+.weather .front {
+  stroke: var(--night);
+  stroke-width: 1.5;
+}
+
+.weather .drops {
+  fill: none;
+  stroke: #7cc4ff;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
 .summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
   margin-top: 16px;
+}
+
+.summary select {
+  field-sizing: content;
+  padding: 4px 0;
+  border: 0;
+  background: var(--night);
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.summary p {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 h2 {
@@ -400,27 +444,6 @@ h2 {
   font-size: 20px;
   font-weight: 800;
   line-height: 1.2;
-}
-
-.days {
-  display: flex;
-  gap: 4px;
-  margin-top: 8px;
-}
-
-.days button {
-  padding: 5px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.days button[aria-pressed='true'] {
-  background: #fff;
-  color: #10201c;
 }
 
 .muted {
@@ -440,7 +463,7 @@ h2 {
   gap: 12px;
   width: 100%;
   min-height: 56px;
-  padding: 8px 4px;
+  padding: 8px 0;
   border: 0;
   border-top: 1px solid var(--line);
   background: none;
@@ -459,7 +482,7 @@ h2 {
   width: 72px;
   height: 54px;
   border-radius: 7px;
-  background: var(--blue);
+  background: var(--land);
   overflow: hidden;
 }
 
@@ -481,12 +504,7 @@ h2 {
 }
 
 .thumbnail img:not(.loading) + .pictogram {
-  position: absolute;
-  inset: auto auto 4px 4px;
-  width: 20px;
-  height: 20px;
-  padding: 2px;
-  border-radius: 4px;
+  display: none;
 }
 
 .name {
@@ -560,7 +578,7 @@ figure {
 figure img {
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 2;
+  aspect-ratio: 5 / 2;
   border-radius: 10px;
   background: var(--land);
   object-fit: cover;
@@ -586,7 +604,6 @@ h3 {
 
 .ways {
   display: grid;
-  gap: 6px;
 }
 
 .ways button {
@@ -595,16 +612,16 @@ h3 {
   grid-template-columns: 76px 1fr auto;
   align-items: baseline;
   gap: 8px;
-  padding: 10px 12px 14px;
-  border: 2px solid var(--line);
-  border-radius: 8px;
-  background: var(--land);
-  overflow: hidden;
+  padding: 10px 12px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
   text-align: left;
 }
 
 .ways button[aria-pressed='true'] {
-  border-color: #fff;
+  border-color: transparent;
+  border-radius: 6px;
   background: var(--green);
 }
 
@@ -620,13 +637,6 @@ h3 {
 
 .ways b {
   font-variant-numeric: tabular-nums;
-}
-
-.ways i {
-  position: absolute;
-  inset: auto auto 0 0;
-  height: 4px;
-  background: var(--sun);
 }
 
 /* The bill is paper, like the ones from the booth. */
@@ -681,7 +691,7 @@ h3 {
   background: var(--land);
 }
 
-.sky span {
+.sky li > span {
   display: block;
   color: var(--muted);
 }
@@ -690,17 +700,39 @@ h3 {
   font-size: 18px;
 }
 
+.sky .weather {
+  width: 26px;
+  height: 26px;
+  margin-right: 4px;
+  vertical-align: -8px;
+}
+
+.sky .front {
+  stroke: var(--land);
+}
+
 .sky small {
   color: var(--muted);
   font-size: 14px;
   font-weight: 400;
 }
 
-.actions {
+.more-about {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 20px;
+  gap: 8px 18px;
+  margin: 20px 0 0;
+}
+
+.go {
+  display: block;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--blue);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
 }
 
 footer {
@@ -722,6 +754,17 @@ footer p {
 
 .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
   filter: invert(1);
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--line) !important;
+}
+
+.maplibregl-ctrl-attrib {
+  background: none !important;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
 }
 
 .tip {
@@ -823,6 +866,11 @@ footer p {
 
   .car {
     margin-top: 2px;
+  }
+
+  /* Fingers pinch. */
+  .maplibregl-ctrl-group {
+    display: none;
   }
 
   .kinds {

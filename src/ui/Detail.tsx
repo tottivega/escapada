@@ -3,7 +3,7 @@ import type { TownForecast } from '../data/forecast.ts'
 import { sicPage, type Site, type Story, type Town } from '../data/load.ts'
 import { MAX_BUDGET, MAX_HOURS, type RouteOption } from '../engine/protocol.ts'
 import { duration, number, pesos, type Language, type Text } from '../i18n.ts'
-import { Pictogram } from './icons.tsx'
+import { Pictogram, Weather } from './icons.tsx'
 import { dayName } from './Results.tsx'
 
 interface Props {
@@ -24,7 +24,6 @@ interface Props {
 
 export function Detail(p: Props) {
   const { t, site, origin, options } = p
-  const [copied, setCopied] = useState(false)
   const [broken, setBroken] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
   // Screen readers and the Tab key go on from here, not from the list that just disappeared.
@@ -79,6 +78,16 @@ export function Detail(p: Props) {
         <p className="about">{(site.boat ? t.boat : t.beyond)(site.beyond)}</p>
       )}
 
+      {/* One thing to do next. The rest is further reading. */}
+      <a
+        className="go"
+        href={directions(origin, site, options?.[p.picked])}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t.directions}
+      </a>
+
       {p.forecast && (
         <>
           <h3>{t.weather}</h3>
@@ -89,17 +98,16 @@ export function Detail(p: Props) {
                 <strong>
                   {d.max}° <small>{d.min}°</small>
                 </strong>
-                <span>{t.rain(d.rain)}</span>
+                <span>
+                  <Weather day={d} t={t} />
+                </span>
               </li>
             ))}
           </ul>
         </>
       )}
 
-      <div className="actions">
-        <a href={directions(origin, site, options?.[p.picked])} target="_blank" rel="noreferrer">
-          {t.directions}
-        </a>
+      <p className="more-about">
         {p.story?.article && (
           <a href={p.story.article} target="_blank" rel="noreferrer">
             Wikipedia
@@ -110,22 +118,7 @@ export function Detail(p: Props) {
             {t.ficha}
           </a>
         )}
-        <button
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(location.href)
-            } catch {
-              // Some browsers do not let pages copy, so people do it by hand.
-              prompt(t.share, location.href)
-              return
-            }
-            setCopied(true)
-            setTimeout(() => setCopied(false), 2000)
-          }}
-        >
-          {copied ? t.copied : t.share}
-        </button>
-      </div>
+      </p>
     </section>
   )
 }
@@ -155,12 +148,11 @@ interface TripProps {
 
 /** How to get there: the ways to choose from, and the bill of the one they picked. */
 function Trip({ t, title, ways, picked, onPick, budget }: TripProps) {
-  const dearest = Math.max(...ways.map(roundTrip))
   const label = (i: number) => {
     if (ways.length === 1) return t.only
     if (i === 0) return ways[0].fastest ? t.fastest : t.nearlyFastest
     if (i === ways.length - 1) return ways[i].cheapest ? t.cheapest : t.nearlyCheapest
-    return ways[i].plazas.length ? t.between : t.noTolls
+    return ways[i].plazas.length ? '' : t.noTolls
   }
   return (
     <>
@@ -172,10 +164,14 @@ function Trip({ t, title, ways, picked, onPick, budget }: TripProps) {
             <strong>{duration(way.minutes)}</strong>
             <span>
               {label(i)}
-              {roundTrip(way) > budget && <small>, {t.overBudget}</small>}
+              {roundTrip(way) > budget && (
+                <small>
+                  {label(i) && ', '}
+                  {t.overBudget}
+                </small>
+              )}
             </span>
             <b>{pesos(roundTrip(way))}</b>
-            <i style={{ width: `${(roundTrip(way) / dearest) * 100}%` }} />
           </button>
         ))}
       </div>

@@ -80,6 +80,11 @@ describe('names', () => {
   it('keeps only descriptions that tell something', () => {
     expect(usefulWords('localidad del municipio de Tonalá, en Chiapas', 'es')).toBeUndefined()
     expect(usefulWords('museo en Mérida', 'es')).toBeUndefined()
+    expect(usefulWords('Museo de arte en la Ciudad de México, México', 'es')).toBeUndefined()
+    expect(
+      usefulWords('archaeological site in the Mexican state of Guerrero', 'en'),
+    ).toBeUndefined()
+    expect(usefulWords('museo del cacao en México', 'es')).toBe('museo del cacao en México')
     expect(usefulWords('human settlement in Oaxaca, Mexico, near Mitla', 'en')).toBeUndefined()
     expect(usefulWords('one of the great pyramids of the Maya', 'es')).toBeUndefined()
     expect(usefulWords('Iglesia barroca del siglo XVIII en Taxco.', 'es')).toBe(

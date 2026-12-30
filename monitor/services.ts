@@ -32,8 +32,8 @@ export const SERVICES: Service[] = [
     name: 'Sakbé, API de ruteo',
     agency: 'INEGI',
     what: [
-      'Rutas y casetas (aquí, el registro para usarla)',
-      'Routes and tolls (here, its sign-up page)',
+      'Rutas y casetas (solo revisamos la página de registro)',
+      'Routes and tolls (we only check the sign-up page)',
     ],
     url: 'https://gaia.inegi.org.mx/sakbe_v3.1/genera_token.jsp',
     expect: /Generar Token/,

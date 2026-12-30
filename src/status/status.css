@@ -54,22 +54,28 @@
   color: var(--sun);
 }
 
+.answer {
+  text-align: right;
+}
+
 .answer strong {
   font-size: 16px;
 }
 
-/* A shape next to each state, so that color is not the only sign. */
-.answer strong::before {
-  content: '●';
-  margin-right: 6px;
+.answer strong.up {
+  color: var(--muted);
+  font-weight: 400;
 }
 
+/* A shape next to what fails, so that color is not the only sign. */
 .answer strong:not(.up)::before {
   content: '▲';
+  margin-right: 6px;
 }
 
 .strip {
   display: flex;
+  justify-content: flex-end;
   gap: 1px;
   height: 16px;
   margin: 6px 0 2px;
@@ -106,5 +112,13 @@
 @media (max-width: 560px) {
   .services li {
     grid-template-columns: 1fr;
+  }
+
+  .answer {
+    text-align: left;
+  }
+
+  .strip {
+    justify-content: flex-start;
   }
 }
