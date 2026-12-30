@@ -24,6 +24,9 @@ const test = base.extend<{ page: Page }>({
   },
 })
 
+/** Few roads around it, so a machine without a graphics card draws its map in seconds. */
+const LA_PAZ = '030030001'
+
 const isoDay = (ahead: number) => {
   const day = new Date(Date.now() + ahead * 86_400_000)
   return [day.getFullYear(), day.getMonth() + 1, day.getDate()]
@@ -83,16 +86,20 @@ test('a place costs the same in the list and on its page, and back closes it', a
 })
 
 test('two people only see what both can reach', async ({ page }) => {
-  await page.goto('/?desde=090150001&horas=4&pesos=2500')
+  await page.goto(`/?desde=${LA_PAZ}&horas=4&pesos=2500`)
   await expect(places(page).first()).toBeVisible()
   const alone = await found(page)
-  await page.goto('/?desde=090150001&con=140390001&horas=4&pesos=2500')
-  await expect(places(page).first()).toBeVisible()
-  const together = await found(page)
-  expect(together).toBeGreaterThan(0)
-  expect(together).toBeLessThan(alone)
+  await page.getByRole('button', { name: '¿Nos vemos a medio camino?' }).click()
+  await page.keyboard.type('loreto')
+  await page.getByRole('option', { name: 'Baja California Sur' }).first().click()
+  await expect.poll(() => found(page)).toBeLessThan(alone)
+  expect(await found(page)).toBeGreaterThan(0)
+  await expect(page).toHaveURL(/con=030090001/)
   await places(page).first().getByRole('button').click()
   await expect(page.locator('.ways')).toHaveCount(2)
+  await page.goBack()
+  await page.getByRole('button', { name: 'Quitar' }).click()
+  await expect.poll(() => found(page)).toBe(alone)
 })
 
 test('weather goes by date, not by position', async ({ page }) => {
@@ -123,9 +130,9 @@ async function litPixels(page: Page) {
 }
 
 test('the map comes back after losing the graphics card', async ({ page }) => {
-  await page.goto('/?horas=3&pesos=1200')
+  await page.goto(`/?desde=${LA_PAZ}&horas=3&pesos=2500`)
   await expect(places(page).first()).toBeVisible()
-  await expect.poll(() => litPixels(page)).toBeGreaterThan(5000)
+  await expect.poll(() => litPixels(page)).toBeGreaterThan(500)
   await page.locator('.map canvas').evaluate((canvas: HTMLCanvasElement) => {
     const card = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
     card.loseContext()
@@ -134,7 +141,7 @@ test('the map comes back after losing the graphics card', async ({ page }) => {
   // The page keeps working in the meantime.
   await push(page, 'Horas', 'ArrowRight', 1)
   await page.waitForTimeout(1000)
-  await expect.poll(() => litPixels(page)).toBeGreaterThan(5000)
+  await expect.poll(() => litPixels(page)).toBeGreaterThan(500)
 })
 
 test('the status page says who answered', async ({ page }) => {

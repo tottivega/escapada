@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '*.e2e.ts',
-  // Everybody draws a whole country without a graphics card, so one at a time.
+  // Every page draws half a country without a graphics card, so one at a time.
   workers: 1,
   timeout: 180_000,
   expect: { timeout: 60_000 },

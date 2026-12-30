@@ -54,15 +54,18 @@ export function writeLink(state: LinkState) {
   if (state.car.kmPerLiter !== DEFAULTS.car.kmPerLiter) q.set('kml', String(state.car.kmPerLiter))
   if (state.car.pesosPerLiter !== DEFAULTS.car.pesosPerLiter)
     q.set('litro', String(state.car.pesosPerLiter))
+  const list = `?${q}`
   if (state.site) q.set('lugar', state.site)
-  // Browsers limit how often the address can change, and sliders change it constantly.
+  const now = `?${q}`
   clearTimeout(pending)
-  pending = window.setTimeout(() => {
-    // Opening a place is a step the back button can undo. Everything else is not worth one.
-    const opens = state.site && !new URLSearchParams(location.search).has('lugar')
-    if (opens) history.pushState({ opened: true }, '', `?${q}`)
-    else history.replaceState(history.state, '', `?${q}`)
-  }, 250)
+  // Opening a place is a step the back button can undo, so it has to be there before anyone presses it.
+  if (state.site && !new URLSearchParams(location.search).has('lugar')) {
+    history.replaceState(history.state, '', list)
+    history.pushState({ opened: true }, '', now)
+    return
+  }
+  // Browsers limit how often the address can change, and sliders change it constantly.
+  pending = window.setTimeout(() => history.replaceState(history.state, '', now), 250)
 }
 
 /** Goes back to the list. Without this, the back button would have to be pressed twice. */
