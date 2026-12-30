@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { findTowns, type Town } from '../src/data/load.ts'
 import { CATEGORIES } from '../src/data/places.ts'
 import { Tolls } from '../src/engine/graph.ts'
 import { decodeNetwork, landmasses, toGraph } from '../src/engine/network.ts'
@@ -36,6 +37,25 @@ describe('places', () => {
       for (const site of named(name)) expect(site[8], name).toBe(1)
     expect(sites.filter((s) => s[8]).length).toBeGreaterThan(20)
   })
+  it('have the cities, beaches and wonders that everybody knows', () => {
+    const wanted =
+      'Mérida|Guadalajara|Acapulco|Puerto Vallarta|Cancún|Puerto Escondido|La Paz|Teotihuacán|' +
+      "Chichén Itzá|Monte Albán|Playa Balandra|Sian Ka'an|Tulum|Valle de Guadalupe"
+    for (const name of wanted.split('|')) expect(named(name).length, name).toBeGreaterThan(0)
+    for (const name of ['Playa Balandra', 'Playa Pichilingue', 'Acapulco'])
+      expect(named(name)[0][2], name).toBe('beach')
+    // Two official lists, two spellings, one ruin.
+    for (const name of ['El Vallecito', 'Boca de Potrerillos']) expect(named(name)).toHaveLength(1)
+  })
+  it('tell their own story, and not the one of a neighbor with the same name', () => {
+    const stories: Record<string, [photo: unknown, es?: string, en?: string]> = json('stories.json')
+    for (const [id, name] of sites) {
+      const [, es = '', en = ''] = stories[id] ?? []
+      expect(`${es} ${en}`, name).not.toMatch(
+        /estación del metro|metro station|estadio de|stadium|\bbatalla\b|human settlement|despoblado/i,
+      )
+    }
+  })
   it('have a name, a kind and an id of their own', () => {
     expect(new Set(sites.map((s) => s[0])).size).toBe(sites.length)
     for (const [id, name, category] of sites) {
@@ -43,6 +63,40 @@ describe('places', () => {
       expect(name, id).not.toMatch(/<|^N\/D$|cerrad[oa]\b/)
       expect(CATEGORIES).toContain(category)
     }
+  })
+})
+
+describe('the search box', () => {
+  const file = json('towns.json')
+  const all = file.towns.map(([key, name, node, lon, lat, people, municipality]: any[]): Town => ({
+    key,
+    name,
+    municipality,
+    state: file.states[key.slice(0, 2)],
+    node,
+    lon,
+    lat,
+    people: people ?? 0,
+    capital: false,
+  }))
+  it.each([
+    ['cdmx', '090150001'],
+    ['DF', '090150001'],
+    ['ciudad de mexico', '090150001'],
+    ['cd juarez', '080370001'],
+    ['cd. obregon', '260180001'],
+    ['ciudad victoria', '280410001'],
+    ['monterrey nl', '190390001'],
+    ['Guadalajara, Jalisco', '140390001'],
+    ['guadalajara jalisco', '140390001'],
+    ['jalapa', '300870001'],
+    ['puerto escondido', '203180009'],
+    ['san luis', '240280001'],
+    ['la paz bcs', '030030001'],
+    ['playa del carmen', '230080001'],
+    ['merida', '310500001'],
+  ])('understands %s', (typed, key) => {
+    expect(findTowns(all, typed)[0]?.key).toBe(key)
   })
 })
 
@@ -68,6 +122,13 @@ describe('the road network', () => {
     expect(hours('211140001')).toBeLessThan(2.3)
     expect(hours('220140001')).toBeGreaterThan(2) // Querétaro
     expect(hours('220140001')).toBeLessThan(3)
+  })
+  it('does not get around the booth of Tepotzotlán', () => {
+    const world = { network, graph, plazaNames: json('tolls.json').plazas as string[] }
+    const trip = { labels: drive('090150001'), fuelPerMeter }
+    const [fastest] = waysTo(world, trip, town('220140001')[2], 5000)
+    expect(fastest.plazas.map((p) => p.name).join()).toMatch(/Tepotzotl[aá]n/)
+    expect(fastest.toll).toBeGreaterThan(200)
   })
   it('knows that Cozumel and La Paz are across the water', () => {
     const land = landmasses(network)

@@ -4,16 +4,16 @@ How far to trust the map, what it gets wrong, and how each number was measured.
 
 ## The small network against INEGI's full one
 
-The browser gets 205,332 links instead of 5,367,810 roads. `npm run data:check` drives from 24 towns
+The browser gets 204,917 links instead of 5,367,810 roads. `npm run data:check` drives from 24 towns
 spread over the list to every other town, on both networks, and compares the trips of 30 minutes to 8
 hours:
 
 | Way of driving                |  Trips | Less than 1% longer | Worst | Lost |
 | ----------------------------- | -----: | ------------------: | ----: | ---: |
-| As fast as possible           | 62,294 |         almost 100% |  8.6% |    0 |
+| As fast as possible           | 62,291 |         almost 100% |  8.6% |    0 |
 | Without tolls                 | 48,132 |         almost 100% |  7.8% |    0 |
-| An hour is worth 120 pesos \* | 53,858 |         almost 100% |  4.9% |    0 |
-| An hour is worth 500 pesos \* | 54,150 |               99.9% |  6.1% |    0 |
+| An hour is worth 120 pesos \* | 53,771 |         almost 100% |  4.9% |    0 |
+| An hour is worth 500 pesos \* | 54,093 |               99.9% |  6.1% |    0 |
 
 \* The roads were chosen without ever driving this way, so these two rows are the honest ones.
 
@@ -37,15 +37,15 @@ On closed toll roads the price depends on where you got in, and INEGI lists 1,22
 entrance and exit. `npm run data:check` drives from every entrance to every exit of those, and compares
 what the search charges with what INEGI says:
 
-| Of 697 prices checked                                        |     |
+| Of 698 prices checked                                        |     |
 | ------------------------------------------------------------ | --: |
-| Exact, 11 of them refunds                                    | 656 |
+| Exact, 11 of them refunds                                    | 657 |
 | Exit across the road, exact from the booth on the right side |  26 |
 | Unexplained                                                  |  15 |
 
-The other 525 prices are not checked:
+The other 524 prices are not checked:
 
-- 520 use a booth that no trip between towns or to a sight goes through, so it is not in the
+- 519 use a booth that no trip between towns or to a sight goes through, so it is not in the
   browser's network. Most are ramps of city toll roads around Mexico City.
 - 5 are a zero or a refund larger than what the entrance charged. INEGI does not explain those.
   The map reads the zeros as paid at the entrance, and the refunds as a discount.
@@ -57,17 +57,17 @@ wrong price.
 
 ## The 3-peso shortcut
 
-The search drops a slower route unless it saves at least 3 pesos. Without that rule it has to keep 48
-million routes from Mexico City, which takes 21 seconds. With it, 3.3 million and about one second.
+The search drops a slower route unless it saves at least 3 pesos. Without that rule it has to keep 58
+million routes from Mexico City, which takes 24 seconds. With it, 3.9 million and about one second.
 
-Mexico City is the mild case: Guadalajara keeps 6.9 million and takes 2.6 seconds.
+Mexico City is the mild case: Guadalajara keeps 6.8 million and takes 2 seconds.
 
-`npm run data:check` also measures what the rule costs, over 11,296 combinations of budget and sight
+`npm run data:check` also measures what the rule costs, over 11,285 combinations of budget and sight
 from Mexico City, Guadalajara and Oaxaca:
 
 - 96% of the arrival times are the same to within a minute, and 99% to within 7.
-- The worst one is 33 minutes later.
-- 84 (0.7%) go dark, because the only affordable route was within a few pesos of the budget.
+- The worst one is 31 minutes later.
+- 79 (0.7%) go dark, because the only affordable route was within a few pesos of the budget.
 
 ## What the map does not know
 

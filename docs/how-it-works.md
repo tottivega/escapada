@@ -80,10 +80,10 @@ so the search does not even know that they exist.
 ## 4. Drawing half a million pieces
 
 The map draws the roads itself, with one [WebGL layer](../src/map/roads-layer.ts) on top of MapLibre.
-Every straight piece of road is one instance of a rectangle: 551,769 of them.
+Every straight piece of road is one instance of a rectangle: 551,177 of them.
 
 - From far away it draws a second copy without the bends that are smaller than a pixel, which leaves
-  212,401 pieces.
+  212,131 pieces.
 - Up close it skips what is off screen. The Hilbert order pays off again here: consecutive pieces are
   neighbors, so a box around each block of 1,024 is enough to tell.
 
@@ -93,7 +93,8 @@ INEGI lists sights and the culture ministry lists museums and ruins. Between the
 of places, and nothing says that Monte Albán is more of a trip than a village plaza. Wikidata does:
 the number of languages with an article about a place is a good measure of fame.
 [`stories.ts`](../pipeline/stories.ts) matches the lists by name and position, and adds famous places
-that both official lists miss.
+that both official lists miss. What no rule gets right, like a balneario that is a beach or a volcano
+with the story of its neighbor, is corrected by hand in [`edits.ts`](../pipeline/edits.ts).
 
 A place also has to hang from a road, and that is where the first version went wrong. It took the
 closest road for granted, so islands 30 km out at sea looked like a short drive, and towns whose

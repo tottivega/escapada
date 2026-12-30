@@ -28,6 +28,9 @@ import { HERITAGE_CITIES, MAGIC_TOWNS } from './towns.ts'
 import { CITIES, CITY_WORDS, DESCRIPTIONS } from './edits.ts'
 import { findTicketRoads } from './tickets.ts'
 
+/** Puts well-known towns before the villages that share their name. */
+const KNOWN_TOWN = 25_000
+
 const OUT = new URL('../public/data/', import.meta.url)
 /** Bends that move the line less than this are cut. In hundred-thousandths of a degree, so 60 m. */
 const TOLERANCE = 60
@@ -368,9 +371,6 @@ console.log({
   towns: `${towns.length}/${extras.towns.length}`,
   sites: `${sites.length}/${extras.sites.length}`,
 })
-
-/** Puts well-known towns before the villages that share their name. */
-const KNOWN_TOWN = 25_000
 
 /** Adds what the search box needs: municipality, state, and people for ranking. */
 function nameTowns(list: typeof towns) {
