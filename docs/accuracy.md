@@ -17,6 +17,11 @@ hours:
 
 \* The roads were chosen without ever driving this way, so these two rows are the honest ones.
 
+Without tolls, every trip that comes out more than 1.5% longer ends in the same town, La Magdalena
+Contreras, about 5 minutes later. That is the check being strict: it stays off every toll road, and a
+few free meters were joined to one. The app only avoids the booths, and gets there as fast as the full
+network does.
+
 Getting there took three corrections:
 
 - **Choosing roads from few towns.** Driving only from the 2,465 municipal seats looked perfect from
