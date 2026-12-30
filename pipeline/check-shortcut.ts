@@ -1,7 +1,8 @@
 /**
  * Measures accuracy, part three: what it costs to ignore routes that save less than 3 pesos.
  * Searches from three cities with and without that rule, and compares when each sight can be reached
- * on four budgets.
+ * on four budgets, and the price of the cheapest way to get there. The rule applies at every junction,
+ * so along a route the price error can add up to more than 3 pesos.
  *
  *   node pipeline/check-shortcut.ts
  */
@@ -26,6 +27,7 @@ const tolls = new Tolls(
 const sights: number[] = json('sites.json').map((site: unknown[]) => site[3])
 
 const later: number[] = []
+const dearer: number[] = []
 let lost = 0
 for (const [key, name] of Object.entries(CITIES)) {
   const node = json('towns.json').towns.find((town: unknown[]) => town[0] === key)[2]
@@ -39,27 +41,38 @@ for (const [key, name] of Object.entries(CITIES)) {
     })
     const seconds = ((performance.now() - start) / 1000).toFixed(1)
     console.log(`${name}, saving ${minSaving}: ${labels.count} routes in ${seconds} s`)
-    return BUDGETS.map(
-      (budget) =>
-        arrivals(labels, network.nodeCount, budget, FUEL_PER_METER, graph.alias)
-          .time as Uint32Array,
+    const times = BUDGETS.map(
+      (budget) => arrivals(labels, network.nodeCount, budget, FUEL_PER_METER, graph.alias).time,
     )
+    const cheapest = new Float64Array(network.nodeCount).fill(Infinity)
+    for (let i = 0; i < labels.count; i++) {
+      const at = graph.alias[labels.node[i]]
+      cheapest[at] = Math.min(cheapest[at], labels.toll[i] + labels.meters[i] * FUEL_PER_METER)
+    }
+    return { times, cheapest }
   })
+  for (const sight of sights)
+    if (quick.cheapest[sight] < Infinity) dearer.push(quick.cheapest[sight] - exact.cheapest[sight])
   BUDGETS.forEach((_, i) => {
     for (const sight of sights) {
-      if (exact[i][sight] === UNREACHED) continue
-      if (quick[i][sight] === UNREACHED) lost++
-      else later.push((quick[i][sight] - exact[i][sight]) / 600)
+      if (exact.times[i][sight] === UNREACHED) continue
+      if (quick.times[i][sight] === UNREACHED) lost++
+      else later.push((quick.times[i][sight] - exact.times[i][sight]) / 600)
     }
   })
 }
 later.sort((a, b) => a - b)
-const within = (share: number) => +later[Math.floor(later.length * share)].toFixed(1)
+dearer.sort((a, b) => a - b)
+const at = (list: number[], share: number) =>
+  +list[Math.floor((list.length - 1) * share)].toFixed(1)
 console.log({
   cases: later.length + lost,
   lost,
   'share within a minute': +(later.filter((m) => m < 1).length / later.length).toFixed(3),
-  'minutes later, 95 of 100 within': within(0.95),
-  '99 of 100 within': within(0.99),
-  worst: within(1 - 1 / later.length),
+  'minutes later, 95 of 100 within': at(later, 0.95),
+  '99 of 100 within': at(later, 0.99),
+  worst: at(later, 1),
+  'pesos more for the cheapest way, half within': at(dearer, 0.5),
+  '95 of 100': at(dearer, 0.95),
+  'worst price': at(dearer, 1),
 })

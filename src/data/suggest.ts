@@ -1,4 +1,5 @@
 import { niceness, type TownForecast } from './forecast.ts'
+import { kmBetween } from './geo.ts'
 import type { Site } from './load.ts'
 import { CATEGORIES, type Category } from './places.ts'
 
@@ -93,5 +94,3 @@ export function suggest(
 const SAME_TRIP_KM = 4
 /** Only the top of the list has to be varied, and looking further down takes longer. */
 const MOST_TRIPS = 60
-
-const kmBetween = (a: Site, b: Site) => Math.hypot((a.lon - b.lon) * 105, (a.lat - b.lat) * 111)

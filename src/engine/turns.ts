@@ -1,10 +1,10 @@
-/** Arcs by node. `way` is `road * 2`, plus one when driven backwards. */
-export interface Ways {
+/** Arcs by node. A heading is a road in one direction: `road * 2`, plus one when driven backwards. */
+export interface Arcs {
   nodeCount: number
   /** The arcs leaving node `i` are `first[i]` up to `first[i + 1]`. */
   first: Uint32Array
   head: Uint32Array
-  way: Uint32Array
+  heading: Uint32Array
 }
 
 /**
@@ -14,10 +14,10 @@ export interface Ways {
  * to itself.
  */
 export function splitTurns(
-  { nodeCount, first, head, way }: Ways,
+  { nodeCount, first, head, heading }: Arcs,
   bans: Iterable<[from: number, to: number]>,
-  endOf: (way: number) => number,
-): Ways & { alias: Uint32Array } {
+  endOf: (heading: number) => number,
+): Arcs & { alias: Uint32Array } {
   const banned = new Map<number, Set<number>>()
   for (const [from, to] of bans) {
     const exits = banned.get(from)
@@ -28,10 +28,10 @@ export function splitTurns(
   const total = nodeCount + banned.size
   const alias = Uint32Array.from({ length: total }, (_, i) => i)
   const heads = head.slice()
-  for (let arc = 0; arc < way.length; arc++) heads[arc] = copyFor.get(way[arc]) ?? head[arc]
+  for (let arc = 0; arc < heading.length; arc++) heads[arc] = copyFor.get(heading[arc]) ?? head[arc]
 
   const extraHead: number[] = []
-  const extraWay: number[] = []
+  const extraHeading: number[] = []
   const starts = new Uint32Array(total + 1)
   starts.set(first)
   for (const [from, exits] of banned) {
@@ -39,17 +39,17 @@ export function splitTurns(
     const copy = copyFor.get(from)!
     alias[copy] = node
     for (let arc = first[node]; arc < first[node + 1]; arc++) {
-      if (exits.has(way[arc])) continue
+      if (exits.has(heading[arc])) continue
       extraHead.push(heads[arc])
-      extraWay.push(way[arc])
+      extraHeading.push(heading[arc])
     }
-    starts[copy + 1] = way.length + extraWay.length
+    starts[copy + 1] = heading.length + extraHeading.length
   }
   return {
     nodeCount: total,
     first: starts,
     head: concat(heads, extraHead),
-    way: concat(way, extraWay),
+    heading: concat(heading, extraHeading),
     alias,
   }
 }

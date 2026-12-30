@@ -15,7 +15,7 @@ import { decodeNetwork, toGraph, TOLL_ROAD } from '../src/engine/network.ts'
 import { leastCost, UNREACHED } from './network.ts'
 import { loadRoutable, PESOS_PER_METER } from './routable.ts'
 
-const [count = 24, part, parts = 1] = process.argv.slice(2).map(Number)
+const [count = 200, part, parts = 1] = process.argv.slice(2).map(Number)
 if (part === undefined) await summarize(3)
 else compare()
 
@@ -119,12 +119,12 @@ function compare() {
       if (style === 'free') return isTollRoad || toll !== undefined ? UNREACHED : ticks
       return ticks + Math.round(((toll ?? 0) + meters * PESOS_PER_METER) * style)
     }
-    const fullCost = Uint32Array.from(full.road, (way) => {
-      const row = way >> 1
+    const fullCost = Uint32Array.from(full.road, (heading) => {
+      const row = heading >> 1
       return price(time[row], roads.meters[row], priceOfRoad.get(row), Boolean(roads.toll[row]))
     })
-    const smallCost = Uint32Array.from(small.arcLink, (way) => {
-      const link = way >> 1
+    const smallCost = Uint32Array.from(small.arcLink, (heading) => {
+      const link = heading >> 1
       const plaza = network.plaza[link]
       return price(
         network.time[link],

@@ -51,8 +51,8 @@ function describe(
   const origin = graph.alias[labels.node[route[0]]]
   path.push([lon[origin] / 1e5, lat[origin] / 1e5])
   for (let i = 1; i < route.length; i++) {
-    const way = wayBetween(graph, labels, route[i - 1], route[i])
-    const link = way >> 1
+    const heading = headingBetween(graph, labels, route[i - 1], route[i])
+    const link = heading >> 1
     if (flags[link] & UNPAVED) unpaved += meters[link]
     if (flags[link] & FERRY) ferry = true
     const paid = labels.toll[route[i]] - labels.toll[route[i - 1]]
@@ -60,7 +60,7 @@ function describe(
     const bends: [number, number][] = []
     for (let p = shapeStart[link]; p < shapeStart[link + 1]; p++)
       bends.push([shape[p * 2] / 1e5, shape[p * 2 + 1] / 1e5])
-    if (way & 1) bends.reverse()
+    if (heading & 1) bends.reverse()
     const end = graph.alias[labels.node[route[i]]]
     path.push(...bends, [lon[end] / 1e5, lat[end] / 1e5])
   }
@@ -76,8 +76,8 @@ function describe(
   }
 }
 
-/** The arc that took the route from one label to the next. */
-function wayBetween(graph: RoutableGraph, labels: Labels, from: number, to: number): number {
+/** The road, and its direction, that took the route from one label to the next. */
+function headingBetween(graph: RoutableGraph, labels: Labels, from: number, to: number): number {
   const node = labels.node[from]
   const took = labels.time[to] - labels.time[from]
   const length = labels.meters[to] - labels.meters[from]

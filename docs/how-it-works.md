@@ -18,8 +18,19 @@ number per junction replaces the whole comparison.
 
 Two more things make it fast enough for a browser:
 
-- The queue is an array with one slot per tenth of a second instead of a heap (Dial's algorithm).
-- A slower route must save at least 3 pesos to be kept. Nobody takes a detour for less.
+- The queue is an array with one slot per tenth of a second instead of a heap (Dial's algorithm). With
+  a heap, the same search takes almost twice as long.
+- At each junction, a slower route must save at least 3 pesos to be kept. Those pesos can add up along
+  the way, and [the accuracy page](accuracy.md#the-3-peso-shortcut) measures how much.
+
+BOA\* itself looks for one destination and uses an estimate of what is left to get there. Here every
+town and sight is a destination, so there is no estimate, and one search answers for all of them.
+
+**Why not something faster?** Contraction hierarchies answer a trip across a continent in under a
+millisecond, but they pay for it by preparing the network for one fixed cost. Here the cost has two
+parts, the toll depends on where you got on, and the question is not one trip but thousands. Precomputed
+tables would need one per town, car and fuel price. A plain search that takes a second, once per
+town, is simpler and needs no server.
 
 Once the search is done, moving the budget slider only takes one pass over the routes it kept,
 because they are already sorted by time. Moving the hours slider takes no search at all: arrival
@@ -37,15 +48,16 @@ is not a property of the road, which is what most routing algorithms assume.
 
 Here the ticket is part of the state: arriving somewhere holding a ticket from Tepotzotlán is not the
 same as arriving with one from Palmillas, and they are only compared with their own kind. The ticket
-is forgotten when the driver leaves the toll road, and handed in for a refund. A driver without a
+is forgotten when the driver leaves the toll road, and handed in for a refund. Paying does not take it
+away, because another booth further on may charge by it too. A driver without a
 valid ticket pays for the longest distance, as in real life. Without those last two rules, the search
 finds that it can drive in circles collecting refunds, or skip a toll by leaving for one block.
 
 It also found shortcuts that exist only on paper. North of Mexico City, INEGI draws a village street
 that opens straight onto the lanes of the toll road, a few hundred meters after the booth of
 Tepotzotlán, probably a crossing drawn as a junction. Going through the village saved the toll and
-cost three minutes, so the map recommended it. [`backdoors.ts`](../pipeline/backdoors.ts) looks around every booth for minor
-streets like that one, and forbids the turn.
+cost three minutes, so the map recommended it. [`backdoors.ts`](../pipeline/backdoors.ts) looks around
+every booth for minor streets like that one, and forbids the turn.
 
 "The toll road" is harder to tell than it sounds, because INEGI forgot to mark a few stretches in the
 middle of some. So [`tickets.ts`](../pipeline/tickets.ts) drives from every entrance to every exit
@@ -58,9 +70,9 @@ mix all of these.
 INEGI's _Red Nacional de Caminos_ has 5,367,810 open roads, down to the last village street. A browser
 does not need them all, but choosing is harder than it looks.
 
-**What did not work:** keeping highways and avenues and dropping small streets. Real routes use a
-short street here and there to get from one big road to another. Without them, half of the trips out
-of Oaxaca got at least 26 minutes longer.
+**What did not work:** the first attempt, which is not in the repository, was keeping highways and
+avenues and dropping small streets. Real routes use a short street here and there to get from one big
+road to another. Without them, half of the trips out of Oaxaca got at least 26 minutes longer.
 
 **What worked:** asking the data. [`usage.ts`](../pipeline/usage.ts) drives from all 4,913 towns to
 every town and sight within 10 hours, in four styles: as fast as possible, without tolls, and with
@@ -80,10 +92,10 @@ so the search does not even know that they exist.
 ## 4. Drawing half a million pieces
 
 The map draws the roads itself, with one [WebGL layer](../src/map/roads-layer.ts) on top of MapLibre.
-Every straight piece of road is one instance of a rectangle: 551,177 of them.
+Every straight piece of road is one instance of a rectangle: 551,260 of them.
 
 - From far away it draws a second copy without the bends that are smaller than a pixel, which leaves
-  212,131 pieces.
+  212,145 pieces.
 - Up close it skips what is off screen. The Hilbert order pays off again here: consecutive pieces are
   neighbors, so a box around each block of 1,024 is enough to tell.
 
@@ -114,6 +126,21 @@ Everything comes from free public services, some of them fragile.
 - The [downloader](../pipeline/fetch.ts) asks for one thing at a time, pauses in between, never
   downloads the same thing twice, and stops at the first refusal.
 - Visitors never touch the weather service. A [small function](../api/weather.ts) asks once, and the
-  CDN keeps the answer for three hours. If the service goes down, the CDN keeps sending the last
-  answer for a day, and after that the map works without weather.
+  CDN keeps the answer for three hours. If the service goes down, the CDN can keep sending the last
+  answer for a day, and after that the map works without weather. Each deployment starts with an empty
+  CDN, so if the service is down right after one, there is no weather until it comes back.
 - The [daily check](../monitor/check.ts) of public services sends one small request to each.
+
+## 7. When INEGI publishes a new edition
+
+The road network comes out about once a year. Updating means changing its address in
+[`fetch.ts`](../pipeline/fetch.ts) and running `npm run data`. Two things can go wrong in silence, so:
+
+- Corrections made by hand use INEGI's own numbers, which may change. `attach.ts` lists the ones that no
+  longer match anything.
+- Nothing ships before `npm test` and `npm run data:check` pass. The first looks for well-known places,
+  driving times and tolls in the files themselves, and the second compares them with the full network.
+
+The second one matters. It used to drive from 24 towns, and showed only a trace of a bug that dropped
+42 slow lanes, some of them the only ones allowed to turn. A few trips near Mérida came out 20 minutes
+too long. Now it drives from 200 towns.

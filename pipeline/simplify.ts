@@ -21,11 +21,13 @@ import {
 import { straighten } from '../src/engine/straighten.ts'
 import { KINDS } from './kinds.ts'
 import { loadColumns } from './columns.ts'
+import { contract, reverse, type Link } from './contract.ts'
 import { driveTime, loadRoads } from './network.ts'
 import { loadAttachments } from './routable.ts'
 import { tidyAuthor, tidyBooth, usefulWords } from './sights.ts'
 import { HERITAGE_CITIES, MAGIC_TOWNS } from './towns.ts'
 import { CITIES, CITY_WORDS, DESCRIPTIONS } from './edits.ts'
+import { readPrices } from './prices.ts'
 import { findTicketRoads } from './tickets.ts'
 
 /** Puts well-known towns before the villages that share their name. */
@@ -43,32 +45,17 @@ const RAMP = KINDS.indexOf('Enlace')
 // ---------------------------------------------------------------------------------------------
 // One link per road to begin with.
 
-interface Link {
-  a: number
-  b: number
-  time: number
-  meters: number
-  unpaved: number
-  flags: number
-  plaza: number
-  /** lon, lat pairs from a to b, ends included. */
-  line: number[]
-  /** First and last original road, for matching banned turns. */
-  firstRoad: number
-  lastRoad: number
-}
-
 const plazaIndex = new Map(extras.plazas.map((p, i) => [p.id, i + 1]))
 const plazaOn = new Map(extras.plazas.map((p) => [p.road, plazaIndex.get(p.id)!]))
 const ticketRoads = findTicketRoads(roads, used, extras)
 
-let links: (Link | null)[] = []
+const all: Link[] = []
 for (let i = 0; i < used.length; i++) {
   if (!used[i]) continue
   const line: number[] = []
   for (let p = roads.shapeStart[i]; p < roads.shapeStart[i + 1]; p++)
     line.push(Math.round(roads.shape[p] / 10))
-  links.push({
+  all.push({
     a: roads.from[i],
     b: roads.to[i],
     time: driveTime(roads.meters[i], roads.speed[i]),
@@ -86,125 +73,16 @@ for (let i = 0; i < used.length; i++) {
     lastRoad: i,
   })
 }
-console.log(`roads used: ${links.length}`)
-
-// ---------------------------------------------------------------------------------------------
-// Join links end to end wherever a node offers no choice.
-
-const pinned = new Set<number>()
-for (const spot of [...extras.towns, ...extras.sites]) pinned.add(spot.node)
 const bans = extras.bans.filter((b) => used[b.from] && used[b.to])
-for (const b of bans) pinned.add(b.node)
-// Where a turn is forbidden, drivers go on to the next corner and turn back. Joining that corner into
-// a longer link would send them all the way to its end.
-const banNodes = new Set(bans.map((b) => b.node))
-for (const l of links as Link[]) {
-  if (l.flags & ONE_WAY) continue
-  if (banNodes.has(l.a)) pinned.add(l.b)
-  if (banNodes.has(l.b)) pinned.add(l.a)
-}
-
-const reverse = (l: Link): Link => {
-  const line: number[] = []
-  for (let i = l.line.length - 2; i >= 0; i -= 2) line.push(l.line[i], l.line[i + 1])
-  return { ...l, a: l.b, b: l.a, line, firstRoad: l.lastRoad, lastRoad: l.firstRoad }
-}
-
-function joinChains(): number {
-  const at = new Map<number, number[]>()
-  links.forEach((l, i) => {
-    for (const node of [l!.a, l!.b]) {
-      const list = at.get(node)
-      if (list) list.push(i)
-      else at.set(node, [i])
-    }
-  })
-  let joined = 0
-  for (const [node, around] of at) {
-    if (around.length !== 2 || around[0] === around[1] || pinned.has(node)) continue
-    let one = links[around[0]]!
-    let two = links[around[1]]!
-    // A ticket must not outlive its toll road, and a link has room for one plaza.
-    if ((one.flags & (TICKET | ONE_WAY | FERRY)) !== (two.flags & (TICKET | ONE_WAY | FERRY)))
-      continue
-    if (one.plaza && two.plaza) continue
-    if (one.flags & ONE_WAY) {
-      if (one.a === node) [one, two] = [two, one]
-      if (one.b !== node || two.a !== node) continue
-    } else {
-      if (one.a === node) one = reverse(one)
-      if (two.b === node) two = reverse(two)
-    }
-    if (one.a === two.b) continue
-    const whole: Link = {
-      a: one.a,
-      b: two.b,
-      time: one.time + two.time,
-      meters: one.meters + two.meters,
-      unpaved: one.unpaved + two.unpaved,
-      // The joined link looks like most of its length.
-      flags: one.meters >= two.meters ? one.flags : two.flags,
-      plaza: one.plaza || two.plaza,
-      line: one.line.concat(two.line.slice(2)),
-      firstRoad: one.firstRoad,
-      lastRoad: two.lastRoad,
-    }
-    links[around[0]] = whole
-    links[around[1]] = null
-    // Whoever pointed at the second link now points at the joined one.
-    for (const end of [whole.a, whole.b]) {
-      const list = at.get(end)!
-      for (let i = 0; i < list.length; i++) if (list[i] === around[1]) list[i] = around[0]
-    }
-    joined++
-  }
-  links = links.filter((l) => l !== null)
-  return joined
-}
-
-/** Of several links between the same two nodes, drops the ones that are both slower and longer. */
-function dropDuplicates(): number {
-  const between = new Map<string, number[]>()
-  links.forEach((l, i) => {
-    const key = l!.a < l!.b ? `${l!.a}-${l!.b}` : `${l!.b}-${l!.a}`
-    const list = between.get(key)
-    if (list) list.push(i)
-    else between.set(key, [i])
-  })
-  let dropped = 0
-  const banned = new Set(bans.flatMap((b) => [b.from, b.to]))
-  for (const list of between.values()) {
-    if (list.length < 2) continue
-    for (const i of list)
-      for (const j of list) {
-        const worse = links[i]
-        const better = links[j]
-        if (i === j || !worse || !better || worse.plaza || better.plaza) continue
-        if (banned.has(worse.firstRoad) || banned.has(worse.lastRoad)) continue
-        if (worse.time < better.time || worse.meters < better.meters) continue
-        if ((worse.flags & TICKET) !== (better.flags & TICKET)) continue
-        const covers = !(better.flags & ONE_WAY) || (worse.flags & ONE_WAY && worse.a === better.a)
-        if (!covers) continue
-        links[i] = null
-        dropped++
-      }
-  }
-  links = links.filter((l) => l !== null)
-  return dropped
-}
-
-for (;;) {
-  const joined = joinChains()
-  const dropped = dropDuplicates()
-  console.log(`joined ${joined}, dropped ${dropped}, left ${links.length}`)
-  if (dropped === 0) break
-}
+const places = [...extras.towns, ...extras.sites].map((spot) => spot.node)
+const links = contract(all, places, bans)
+console.log(`${all.length} roads joined into ${links.length} links`)
 
 // ---------------------------------------------------------------------------------------------
 // Number nodes along a space-filling curve, so that neighbours get similar numbers and pack well.
 
 const position = new Map<number, [number, number]>()
-for (const l of links as Link[]) {
+for (const l of links) {
   position.set(l.a, [l.line[0], l.line[1]])
   position.set(l.b, [l.line[l.line.length - 2], l.line[l.line.length - 1]])
 }
@@ -230,7 +108,7 @@ function hilbert(x: number, y: number): number {
   return rank
 }
 
-const sorted = (links as Link[])
+const sorted = links
   .map((l) => (!(l.flags & ONE_WAY) && numberOf.get(l.a)! > numberOf.get(l.b)! ? reverse(l) : l))
   .sort(
     (p, q) => numberOf.get(p.a)! - numberOf.get(q.a)! || numberOf.get(p.b)! - numberOf.get(q.b)!,
@@ -297,35 +175,9 @@ writeFileSync(new URL('network.bin', OUT), packed)
 const round = (n: number) => Math.round(n * 1e5) / 1e5
 const spots = <T extends { node: number }>(list: T[]) => list.filter((s) => numberOf.has(s.node))
 
-// Drivers who said at the entrance how far they are going pay there, and the exit lists a price of
-// zero. Moving the charge to the exit gives the same total without having to guess the future.
-const listed = new Map(extras.tariffs.map((t) => [`${t.plaza} ${t.entry}`, t.car]))
-// Some entrances have two plazas in a row, and each lists the exits that the other one forgot. Their
-// tickets are good for the same trips.
-for (const a of extras.plazas)
-  for (const b of extras.plazas) {
-    if (a === b || a.type !== 'entry' || b.type !== 'entry' || a.name !== b.name) continue
-    if (Math.hypot((a.lon - b.lon) * 105, (a.lat - b.lat) * 111) > 1) continue
-    for (const { plaza, entry, car } of [...extras.tariffs]) {
-      if (entry !== a.id || plaza === a.id || listed.has(`${plaza} ${b.id}`)) continue
-      listed.set(`${plaza} ${b.id}`, car)
-      extras.tariffs.push({ plaza, entry: b.id, car })
-    }
-  }
-const tariffs = extras.tariffs.flatMap((t) => {
-  const plaza = plazaIndex.get(t.plaza)
-  const entry = plazaIndex.get(t.entry)
-  if (!plaza || !entry) return []
-  if (t.car < 0) {
-    // Refunds give back part of what the entrance charged. Where it charged nothing, the only reading
-    // that makes sense is a discount on the flat price.
-    const charged = listed.get(`${t.entry} ${t.entry}`) ?? 0
-    const flat = listed.get(`${t.plaza} ${t.plaza}`) ?? 0
-    if (t.plaza === t.entry) return [[plaza, entry, 0]]
-    return [[plaza, entry, charged >= -t.car ? t.car : Math.max(0, flat + t.car)]]
-  }
-  const prepaid = t.car === 0 && t.plaza !== t.entry ? listed.get(`${t.entry} ${t.plaza}`) : 0
-  return [[plaza, entry, t.car || prepaid || 0]]
+const tariffs = readPrices(extras.plazas, extras.tariffs).flatMap(({ plaza, entry, car }) => {
+  const [exit, start] = [plazaIndex.get(plaza), plazaIndex.get(entry)]
+  return exit && start ? [[exit, start, car]] : []
 })
 
 const save = (name: string, value: unknown) =>

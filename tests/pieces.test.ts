@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { decodeNetwork } from '../src/engine/network.ts'
+import { decodeNetwork, FERRY } from '../src/engine/network.ts'
 import { cutPieces, largest, timesAlong } from '../src/engine/pieces.ts'
 
 const file = new URL('../public/data/network.bin', import.meta.url)
@@ -33,8 +33,8 @@ it('puts every piece inside the box of its block', () => {
 describe('lighting a road', () => {
   const link = 0
   const minutes = network.time[link] / 600
-  const mine = [...near.link.keys()].filter((i) => near.link[i] === link)
-  const from = (node: number, metersLeft: number) => {
+  const from = (node: number, metersLeft: number, on = link) => {
+    const mine = [...near.link.keys()].filter((i) => near.link[i] === on)
     const reach = {
       minutes: new Float32Array(network.nodeCount).fill(Infinity),
       metersLeft: new Float32Array(network.nodeCount).fill(-Infinity),
@@ -49,6 +49,13 @@ describe('lighting a road', () => {
     const [start, end] = from(network.a[link], 1e6)
     expect(start).toBeCloseTo(10)
     expect(end).toBeCloseTo(10 + minutes, 4)
+  })
+
+  it('crosses the water without burning gas', () => {
+    const ferry = network.flags.findIndex((flag) => (flag & FERRY) !== 0)
+    const [start, end] = from(network.a[ferry], 0, ferry)
+    expect(start).toBeCloseTo(10)
+    expect(end).toBeCloseTo(10 + network.time[ferry] / 600, 3)
   })
 
   it('stops where the money runs out', () => {

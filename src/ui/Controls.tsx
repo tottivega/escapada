@@ -262,18 +262,19 @@ function TownPicker({
         }}
       />
       {open && (
-        <ul id={`${id}-list`} role="listbox">
+        <ul
+          id={`${id}-list`}
+          role="listbox"
+          // The input has to keep the focus, or the list would close before the click arrives.
+          onMouseDown={(e) => e.preventDefault()}
+        >
           {matches.map((town, i) => (
             <li
               key={town.key}
               id={`${id}-${i}`}
               role="option"
               aria-selected={i === active}
-              // Before the input loses focus, which would close the list.
-              onPointerDown={(e) => {
-                e.preventDefault()
-                pick(town)
-              }}
+              onClick={() => pick(town)}
             >
               {town.name}
               <small>{[town.municipality, town.state].filter(Boolean).join(', ')}</small>
@@ -286,10 +287,7 @@ function TownPicker({
               id={`${id}-${matches.length}`}
               role="option"
               aria-selected={active === matches.length}
-              onPointerDown={(e) => {
-                e.preventDefault()
-                locate()
-              }}
+              onClick={locate}
             >
               {t.nearMe}
             </li>

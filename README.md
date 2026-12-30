@@ -24,8 +24,8 @@ And when two people live in different cities, it finds where to meet halfway:
   build step drives between all 4,913 towns to learn which roads matter, and packs those.
 - **It knows how Mexican tolls work.** Flat prices, tickets that depend on where you got on, and
   refunds for leaving early, at 1,111 toll plazas. In the
-  [check against INEGI's list](docs/accuracy.md), 94% of the prices come out to the cent, and
-  the page explains the rest.
+  [check against INEGI's list](docs/accuracy.md), 94% of the 698 prices that the
+  network covers come out to the cent, and the page explains the rest.
 - **The sliders do not wait.** The hours slider is one number in a shader, and the budget slider is
   one pass over routes already found.
 - **It knows where the road ends.** Islands say that the rest is by boat, and that the boat is not in
@@ -85,7 +85,7 @@ are dangerous, so ask before you go.
 Source: INEGI, _Red Nacional de Caminos 2026_ and _Marco Geoestadístico_. The road network was
 simplified and combined with other sources for this project; INEGI did not take part in it and does
 not endorse it. Museums and ruins: Secretaría de Cultura, Sistema de Información Cultural. Weather:
-Servicio Meteorológico Nacional. Photos belong to their authors on Wikimedia Commons, credited next to
-each one.
+Servicio Meteorológico Nacional. Photos belong to their authors on Wikimedia Commons, credited on
+the page of each place.
 
 Code under the [MIT license](LICENSE).

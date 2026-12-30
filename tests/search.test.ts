@@ -136,8 +136,8 @@ describe('search', () => {
   it('agrees with brute force on random networks', () => {
     let seed = 7
     const random = (n: number) => {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff
-      return (seed >> 8) % n
+      seed = (seed * 16807) % 2147483647
+      return seed % n
     }
     for (let round = 0; round < 200; round++) {
       const n = 5 + random(5)

@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'node:fs'
 import type { Category } from '../src/data/places.ts'
+import { kmBetween } from '../src/data/geo.ts'
 import { NAMES, NOT_PLACES, NOT_THEIR_STORY, WORTH_ADDING } from './edits.ts'
 import { similarName } from './sights.ts'
 
@@ -126,9 +127,6 @@ function loadPlaces(): Place[] {
   })
 }
 
-const kilometers = (a: { lon: number; lat: number }, b: { lon: number; lat: number }) =>
-  111.2 * Math.hypot((a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180), a.lat - b.lat)
-
 /** Finds the story of each site, and famous places that are missing from the list. */
 export function findStories(sites: Known[]): {
   stories: (Story | undefined)[]
@@ -139,7 +137,7 @@ export function findStories(sites: Known[]): {
   sites.forEach((site, i) => {
     for (const place of places) {
       if (Math.abs(place.lat - site.lat) > 0.1) continue
-      const km = kilometers(place, site)
+      const km = kmBetween(place, site)
       const town = site.key?.startsWith('t')
       if (km > (town ? REACH.town : REACH[site.category])) continue
       const settlement = place.types.some((t) => SETTLEMENT.test(t))
@@ -182,7 +180,7 @@ export function findStories(sites: Known[]): {
     // Temples inside a known site, or the same lake under two names.
     const close = category === 'ruins' ? 2 : 0.3
     const isClose = (s: Known) =>
-      s.category === category && !s.key?.startsWith('t') && kilometers(s, place) < close
+      s.category === category && !s.key?.startsWith('t') && kmBetween(s, place) < close
     if (sites.some(isClose)) return []
     const name = article.replace(/ \(.*\)$/, '').replace(/^Zona arqueológica de /, '')
     return [

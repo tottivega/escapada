@@ -4,26 +4,29 @@ How far to trust the map, what it gets wrong, and how each number was measured.
 
 ## The small network against INEGI's full one
 
-The browser gets 204,917 links instead of 5,367,810 roads. `npm run data:check` drives from 24 towns
+The browser gets 204,998 links instead of 5,367,810 roads. `npm run data:check` drives from 200 towns
 spread over the list to every other town, on both networks, and compares the trips of 30 minutes to 8
 hours:
 
-| Way of driving                |  Trips | Less than 1% longer | Worst | Lost |
-| ----------------------------- | -----: | ------------------: | ----: | ---: |
-| As fast as possible           | 62,291 |         almost 100% |  8.6% |    0 |
-| Without tolls                 | 48,132 |         almost 100% |  7.8% |    0 |
-| An hour is worth 120 pesos \* | 53,771 |         almost 100% |  4.9% |    0 |
-| An hour is worth 500 pesos \* | 54,093 |               99.9% |  6.1% |    0 |
+| Way of driving                |   Trips | Less than 1% longer | Worst | Lost |
+| ----------------------------- | ------: | ------------------: | ----: | ---: |
+| As fast as possible           | 501,862 |         almost 100% |  0.0% |    0 |
+| Without tolls                 | 370,032 |         almost 100% |  9.0% |    0 |
+| An hour is worth 120 pesos \* | 424,286 |         almost 100% |  4.4% |    0 |
+| An hour is worth 500 pesos \* | 426,044 |         almost 100% |  2.3% |    0 |
 
 \* The roads were chosen without ever driving this way, so these two rows are the honest ones.
 
-Getting there took two corrections, and the check found both:
+Getting there took three corrections:
 
 - **Choosing roads from few towns.** Driving only from the 2,465 municipal seats looked perfect from
   those seats. From other towns, one trip in a hundred came out 38% longer. Now every town takes part.
 - **Corners to turn back.** Where a left turn is forbidden, people drive to the next corner and turn
   around. Joining that corner into a longer link sent them to its far end, and made some trips up to
   22% longer. Now those corners stay.
+- **Slow lanes.** Next to a fast lane, a slower and longer one looks useless, so it was dropped. But
+  sometimes it is the only one allowed to turn, and some trips near Mérida came out 47% longer. This
+  check drove from 24 towns then, and showed only a trace of it.
 
 One town of 4,913 is missing: San Juan Quiahije, in Oaxaca. In INEGI's data, its 7.5 km of roads are not
 connected to the rest of the country.
@@ -57,8 +60,8 @@ wrong price.
 
 ## The 3-peso shortcut
 
-The search drops a slower route unless it saves at least 3 pesos. Without that rule it has to keep 58
-million routes from Mexico City, which takes 24 seconds. With it, 3.9 million and about one second.
+At each junction, the search drops a slower route unless it saves at least 3 pesos. Without that rule it has to keep 58
+million routes from Mexico City, which takes 27 seconds. With it, 3.9 million and about one second.
 
 Mexico City is the mild case: Guadalajara keeps 6.8 million and takes 2 seconds.
 
@@ -68,6 +71,16 @@ from Mexico City, Guadalajara and Oaxaca:
 - 96% of the arrival times are the same to within a minute, and 99% to within 7.
 - The worst one is 31 minutes later.
 - 79 (0.7%) go dark, because the only affordable route was within a few pesos of the budget.
+- The cheapest way to get somewhere costs 4 pesos more than it could in half of the cases, and 19 at
+  worst, one way. That is more than 3 because the rule applies again at every junction.
+
+## Time and memory
+
+One search from Mexico City takes about a second and 380 MB of memory at its peak, on one core of a
+cloud server. Meeting halfway with Guadalajara keeps two searches and peaks at 640 MB. A laptop has
+room for that. It has not been tried on a phone with little memory, where the browser may close the
+page. Raising the 3 pesos is the first thing to try there, because it is what decides how
+many routes are kept.
 
 ## What the map does not know
 

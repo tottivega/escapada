@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { CACHE } from './columns.ts'
 import { readGeometry } from './gpkg.ts'
 import { loadRoads } from './network.ts'
+import { kmBetween } from '../src/data/geo.ts'
 import { findBackDoors } from './backdoors.ts'
 import * as edits from './edits.ts'
 import { categorize, isBuilding, isOpen, sameName, samePlace, tidyName } from './sights.ts'
@@ -189,7 +190,9 @@ if (import.meta.main) {
     all(`select s.ID_PI id, s.NOMBRE name, s.CLASE class, s.SUBCLASE sub, s.geom, t.ID_RED road
          from sitio_de_interes s join tred_sitio_de_interes t using (ID_PI)`).flatMap((s) => {
       const category = categorize(s.class, s.sub, s.name)
-      if (!category || !isOpen(s.name) || (category === 'nature' && isBuilding(s.name))) return []
+      const known = `i${s.id}` in edits.CATEGORIES
+      if (!category || !isOpen(s.name)) return []
+      if (category === 'nature' && isBuilding(s.name) && !known) return []
       return { ...s, name: tidyName(s.name), category }
     }),
   ).map((s: any) => ({
@@ -247,8 +250,6 @@ if (import.meta.main) {
     })
   }
   const official = [...ministry('zona_arqueologica', 'ruins'), ...ministry('museo', 'museum')]
-  const near = (a: Site, b: Site, km: number) =>
-    Math.hypot((a.lon - b.lon) * 105, (a.lat - b.lat) * 111) < km
   const sites = [
     ...destinations(MAGIC_TOWNS, 'town'),
     ...destinations(HERITAGE_CITIES, 'history'),
@@ -261,7 +262,7 @@ if (import.meta.main) {
         !official.some(
           (o) =>
             o.category === s.category &&
-            near(o, s, s.category === 'ruins' ? 4 : 0.5) &&
+            kmBetween(o, s) < (s.category === 'ruins' ? 4 : 0.5) &&
             sameName(o.name, s.name),
         ),
     ),
@@ -276,7 +277,7 @@ if (import.meta.main) {
   const unique = sites.filter(
     (s, i) =>
       !sites.some(
-        (o, j) => j < i && o.category === s.category && near(o, s, 2) && o.name === s.name,
+        (o, j) => j < i && o.category === s.category && kmBetween(o, s) < 2 && o.name === s.name,
       ),
   )
   const { stories, missing } = findStories(unique)
@@ -288,7 +289,7 @@ if (import.meta.main) {
         s.key.startsWith('z') &&
         !s.story &&
         found.category === 'ruins' &&
-        Math.hypot((s.lon - found.lon) * 105, (s.lat - found.lat) * 111) < 20 &&
+        kmBetween(s, found) < 20 &&
         samePlace(s.name, found.name),
     )
     if (ruin) {
@@ -328,7 +329,7 @@ if (import.meta.main) {
         (o) =>
           fame(o) > fame(s) &&
           o.category === s.category &&
-          near(o, s, /^Reserva/.test(s.name) ? 60 : wide(s) ? 20 : 1) &&
+          kmBetween(o, s) < (/^Reserva/.test(s.name) ? 60 : wide(s) ? 20 : 1) &&
           samePlace(o.name, s.name),
       ),
   )
@@ -367,6 +368,12 @@ if (import.meta.main) {
   const doors = findBackDoors(roads, plazas)
   bans.push(...doors)
   console.log(`${doors.length} ways around a booth closed`)
+
+  const known = new Set(places.map((s) => s.key))
+  const lost = [edits.DESCRIPTIONS, edits.NAMES, edits.CATEGORIES, edits.BY_BOAT]
+    .flatMap(Object.keys)
+    .filter((key) => !known.has(key))
+  if (lost.length) console.warn(`corrections for places that are not there: ${lost.join()}`)
 
   const result: Attachments = { plazas, tariffs, bans, towns, sites: places }
   writeFileSync(new URL('attachments.json', CACHE), JSON.stringify(result))

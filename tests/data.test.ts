@@ -130,6 +130,11 @@ describe('the road network', () => {
     expect(fastest.plazas.map((p) => p.name).join()).toMatch(/Tepotzotl[aá]n/)
     expect(fastest.toll).toBeGreaterThan(200)
   })
+  it('can turn wherever the full network can', () => {
+    // The only lane allowed to turn is slower than the one next to it, and was dropped once.
+    const katanchel = sites.find((s) => s[0] === 'i3424')!
+    expect(from('310500001')[katanchel[3]] / 600).toBeLessThan(35)
+  })
   it('knows that Cozumel and La Paz are across the water', () => {
     const land = landmasses(network)
     const of = (key: string) => land[town(key)[2]]

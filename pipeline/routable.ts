@@ -14,14 +14,14 @@ export function applyBans(
   bans: Attachments['bans'],
 ): Adjacency & { alias: Uint32Array } {
   const split = splitTurns(
-    { ...graph, way: graph.road },
+    { ...graph, heading: graph.road },
     bans.map(({ node, from, to }) => [
       from * 2 + (roads.to[from] === node ? 0 : 1),
       to * 2 + (roads.from[to] === node ? 0 : 1),
     ]),
-    (way) => (way & 1 ? roads.from : roads.to)[way >> 1],
+    (heading) => (heading & 1 ? roads.from : roads.to)[heading >> 1],
   )
-  return { ...split, road: split.way }
+  return { ...split, road: split.heading }
 }
 
 /** What driving costs in fuel when choosing which roads to keep: 24 pesos a liter, 13 km a liter. */

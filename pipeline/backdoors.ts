@@ -36,9 +36,9 @@ export function findBackDoors(roads: Roads, plazas: Attachments['plazas']): Atta
   for (const plaza of plazas) {
     const row = plaza.road
     if (!roads.toll[row]) continue
-    const ways = [[roads.from[row], roads.to[row]]]
-    if (!roads.oneWay[row]) ways.push([roads.to[row], roads.from[row]])
-    for (const [start, end] of ways) {
+    const directions = [[roads.from[row], roads.to[row]]]
+    if (!roads.oneWay[row]) directions.push([roads.to[row], roads.from[row]])
+    for (const [start, end] of directions) {
       const after = along(end, (node, visit) => {
         for (let a = tollRoads.first[node]; a < tollRoads.first[node + 1]; a++)
           visit(tollRoads.head[a], tollRoads.road[a] >> 1)

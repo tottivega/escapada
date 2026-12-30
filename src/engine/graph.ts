@@ -1,7 +1,7 @@
 /**
  * The road graph, stored as flat typed arrays (compressed sparse rows): the arcs leaving node `n`
  * are `firstArc[n] .. firstArc[n + 1]`. There are no objects per road, so the whole country fits in
- * a few megabytes and can be handed to a worker without copying.
+ * a few megabytes.
  */
 export interface Graph {
   nodeCount: number

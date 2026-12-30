@@ -42,9 +42,15 @@ export interface PlaceArrivals {
 
 /** One way to get somewhere. None is both faster and cheaper than another. */
 export interface RouteOption {
-  /** No other way arrives earlier. When false for the first one, that way costs more and hardly helps. */
+  /**
+   * No other route arrives earlier. If the first one shown is not the fastest, the fastest costs more
+   * and wins less than 5 minutes.
+   */
   fastest: boolean
-  /** The same for the last one: any cheaper way saves a few coins. */
+  /**
+   * No other route costs less. If the last one shown is not the cheapest, the cheapest is slower and
+   * saves less than 20 pesos each way.
+   */
   cheapest: boolean
   minutes: number
   km: number

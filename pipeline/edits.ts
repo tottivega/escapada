@@ -26,7 +26,6 @@ export const NOT_THEIR_STORY = new Set([
 
 export const CATEGORIES: Record<string, Category> = {
   i17849: 'history', // Torre Latinoamericana
-  i9128: 'museum', // Museo de la Tortuga
   q15401946: 'history', // Isla de las Muñecas
 }
 

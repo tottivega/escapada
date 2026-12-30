@@ -140,9 +140,12 @@ export function landmasses(n: Network): Uint32Array {
   return root.map((_, node) => find(node))
 }
 
+/** Meters that burn gas. The car is off on a ferry. */
+export const fuelMeters = (n: Network, link: number) => (n.flags[link] & FERRY ? 0 : n.meters[link])
+
 /** Turns links into a graph to search, with forbidden turns applied. */
 export function toGraph(n: Network): RoutableGraph {
-  const endOf = (way: number) => (way & 1 ? n.a[way >> 1] : n.b[way >> 1])
+  const endOf = (heading: number) => (heading & 1 ? n.a : n.b)[heading >> 1]
   const first = new Uint32Array(n.nodeCount + 1)
   for (let i = 0; i < n.linkCount; i++) {
     first[n.a[i] + 1]++
@@ -150,17 +153,17 @@ export function toGraph(n: Network): RoutableGraph {
   }
   for (let i = 0; i < n.nodeCount; i++) first[i + 1] += first[i]
   const cursor = first.slice()
-  const ways = new Uint32Array(first[n.nodeCount])
+  const headings = new Uint32Array(first[n.nodeCount])
   for (let i = 0; i < n.linkCount; i++) {
-    ways[cursor[n.a[i]]++] = i * 2
-    if (!(n.flags[i] & ONE_WAY)) ways[cursor[n.b[i]]++] = i * 2 + 1
+    headings[cursor[n.a[i]]++] = i * 2
+    if (!(n.flags[i] & ONE_WAY)) headings[cursor[n.b[i]]++] = i * 2 + 1
   }
   const bans = Array.from({ length: n.bans.length / 2 }, (_, i): [number, number] => [
     n.bans[i * 2],
     n.bans[i * 2 + 1],
   ])
-  const { nodeCount, head, way, alias, ...split } = splitTurns(
-    { nodeCount: n.nodeCount, first, head: Uint32Array.from(ways, endOf), way: ways },
+  const { nodeCount, head, heading, alias, ...split } = splitTurns(
+    { nodeCount: n.nodeCount, first, head: Uint32Array.from(headings, endOf), heading: headings },
     bans,
     endOf,
   )
@@ -168,12 +171,11 @@ export function toGraph(n: Network): RoutableGraph {
     nodeCount,
     firstArc: split.first,
     arcHead: head,
-    arcTime: Uint32Array.from(way, (w) => n.time[w >> 1]),
-    // Nobody burns gas on a ferry.
-    arcMeters: Uint32Array.from(way, (w) => (n.flags[w >> 1] & FERRY ? 0 : n.meters[w >> 1])),
-    arcTicket: Uint8Array.from(way, (w) => (n.flags[w >> 1] & TICKET ? 1 : 0)),
-    arcPlaza: Uint16Array.from(way, (w) => n.plaza[w >> 1]),
-    arcLink: way,
+    arcTime: Uint32Array.from(heading, (h) => n.time[h >> 1]),
+    arcMeters: Uint32Array.from(heading, (h) => fuelMeters(n, h >> 1)),
+    arcTicket: Uint8Array.from(heading, (h) => (n.flags[h >> 1] & TICKET ? 1 : 0)),
+    arcPlaza: Uint16Array.from(heading, (h) => n.plaza[h >> 1]),
+    arcLink: heading,
     alias,
   }
 }

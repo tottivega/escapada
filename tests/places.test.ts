@@ -216,6 +216,7 @@ describe('towns', () => {
     expect(findTowns(towns, 'leon').map((t) => t.name)).toEqual(['León', 'Nuevo León'])
     expect(findTowns(towns, 'yuca')[0].name).toBe('Mérida')
     expect(findTowns(towns, 'zzz')).toEqual([])
+    expect(findTowns(towns, 'constructor')).toEqual([])
     expect(findTowns(towns, 'leon guanajuato zzz')).toEqual([])
   })
   it('finds the nearest one', () => {

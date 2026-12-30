@@ -1,4 +1,4 @@
-import { FERRY, MAJOR, ONE_WAY, TOLL_ROAD, type Network } from './network.ts'
+import { FERRY, fuelMeters, MAJOR, ONE_WAY, TOLL_ROAD, type Network } from './network.ts'
 import type { RoadPieces } from './protocol.ts'
 import { straighten } from './straighten.ts'
 
@@ -107,7 +107,7 @@ export function timesAlong(
   { minutes, metersLeft }: Reach,
   ticksPerMinute: number,
 ): Float32Array {
-  const { a, b, flags, plaza, time, meters } = network
+  const { a, b, flags, plaza, time } = network
   const times = new Float32Array(span.length)
   for (let i = 0; i < span.length; i++) {
     const l = link[i >> 1]
@@ -118,10 +118,11 @@ export function timesAlong(
       continue
     }
     // A road lights up from the end that is reached first, or from both.
-    const ahead = meters[l] * span[i] <= metersLeft[a[l]] ? minutes[a[l]] + across * span[i] : NEVER
+    const meters = fuelMeters(network, l)
+    const ahead = meters * span[i] <= metersLeft[a[l]] ? minutes[a[l]] + across * span[i] : NEVER
     const left = 1 - span[i]
     const behind =
-      !(flags[l] & ONE_WAY) && meters[l] * left <= metersLeft[b[l]]
+      !(flags[l] & ONE_WAY) && meters * left <= metersLeft[b[l]]
         ? minutes[b[l]] + across * left
         : NEVER
     times[i] = Math.min(ahead, behind, NEVER)

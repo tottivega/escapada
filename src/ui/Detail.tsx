@@ -166,7 +166,7 @@ function Trip({ t, title, ways, picked, onPick, budget, folded }: TripProps) {
   const label = (i: number) => {
     if (ways.length === 1) return t.only
     if (i === 0) return ways[0].fastest ? t.fastest : t.nearlyFastest
-    if (ways[i].cheapest) return t.cheapest
+    if (i === ways.length - 1) return ways[i].cheapest ? t.cheapest : t.nearlyCheapest
     return ways[i].plazas.length ? t.between : t.noTolls
   }
   return (

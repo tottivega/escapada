@@ -160,7 +160,8 @@ const fold = (s: string) =>
     .toLowerCase()
 
 /** What people type instead of the official words. */
-const SHORT: Record<string, string> = {
+const SHORT = new Map(
+  Object.entries({
   cd: 'ciudad',
   sta: 'santa',
   sto: 'santo',
@@ -173,7 +174,8 @@ const SHORT: Record<string, string> = {
   slp: 'san luis potosi',
   qroo: 'quintana roo',
   edomex: 'estado de mexico',
-}
+}),
+)
 const CAPITAL = /^(cdmx|d\.?f\.?|mexico d\.?f\.?|mexico city|distrito federal)$/
 
 /** Every way to read what was typed: as it is, and with the short words spelled out. */
@@ -181,7 +183,7 @@ function readings(typed: string): string[][] {
   const query = fold(typed.trim())
   if (CAPITAL.test(query)) return [['ciudad', 'de', 'mexico']]
   const words = query.split(/[\s,.]+/).filter(Boolean)
-  return [words, words.flatMap((word) => (SHORT[word] ?? word).split(' '))]
+  return [words, words.flatMap((word) => (SHORT.get(word) ?? word).split(' '))]
 }
 
 /** Towns that match what was typed: bigger ones first, then those that start with it. */

@@ -171,6 +171,31 @@ test('without a graphics card there is no map, but the list works, also from the
   await expect(row).toBeFocused()
 })
 
+test('on a phone, scrolling the list of towns does not pick one', async ({ page }) => {
+  const phone = await page
+    .context()
+    .browser()!
+    .newPage({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true })
+  await phone.route('**/upload.wikimedia.org/**', (route) => route.abort())
+  await phone.route('**/api/weather', (route) => route.fulfill({ json: { towns: [] } }))
+  await phone.goto(`/?desde=${LA_PAZ}`)
+  await expect(places(phone).first()).toBeVisible()
+  await phone.getByRole('combobox').tap()
+  const puebla = phone.getByRole('option', { name: 'Puebla' }).first()
+  const box = (await puebla.boundingBox())!
+  const touch = await phone.context().newCDPSession(phone)
+  await touch.send('Input.synthesizeScrollGesture', {
+    x: box.x + 40,
+    y: box.y + box.height / 2,
+    yDistance: -120,
+    gestureSourceType: 'touch',
+  })
+  await expect(phone).toHaveURL(new RegExp(LA_PAZ))
+  await expect(puebla).toBeVisible()
+  await puebla.tap()
+  await expect(phone).toHaveURL(/desde=211140001/)
+})
+
 test('the language changes on a place without leaving it, and home is not a trip', async ({
   page,
 }) => {
