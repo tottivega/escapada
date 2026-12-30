@@ -2,6 +2,10 @@
  * Measures accuracy, part two: tolls. Drives from every entrance of a closed toll road to every exit
  * that lists a price for it, and compares what the search charges with INEGI's price.
  *
+ * INEGI lists every pair of booths, even when the exit is across the road and getting there means
+ * leaving and turning around. Those only count as explained if another booth with the same name, on
+ * the right side, charges what INEGI says.
+ *
  *   node pipeline/check-tolls.ts
  */
 import { readFileSync } from 'node:fs'
@@ -9,29 +13,39 @@ import { gunzipSync } from 'node:zlib'
 import { Tolls } from '../src/engine/graph.ts'
 import { decodeNetwork, toGraph } from '../src/engine/network.ts'
 import { search } from '../src/engine/search.ts'
+import { loadAttachments } from './routable.ts'
 
 const read = (name: string) => readFileSync(new URL(`../public/data/${name}`, import.meta.url))
 const network = decodeNetwork(gunzipSync(read('network.bin')))
-const { plazas, tariffs } = JSON.parse(read('tolls.json').toString()) as {
-  plazas: string[]
-  tariffs: [plaza: number, entry: number, car: number][]
-}
 const graph = toGraph(network)
-const tolls = new Tolls(tariffs.map(([plaza, entry, car]) => ({ plaza, entry, car })))
+const packed = JSON.parse(read('tolls.json').toString()).tariffs as [number, number, number][]
+const tolls = new Tolls(packed.map(([plaza, entry, car]) => ({ plaza, entry, car })))
 const linkOf = new Map<number, number>()
 network.plaza.forEach((plaza, link) => plaza && linkOf.set(plaza, link))
 
+// The prices come straight from INEGI, before anything this project does to them.
+const { plazas, tariffs } = loadAttachments()
+const numberOf = new Map(plazas.map((p, i) => [p.id, i + 1]))
 const byEntry = new Map<number, [plaza: number, price: number][]>()
-for (const [plaza, entry, price] of tariffs) {
-  if (plaza === entry || !linkOf.has(plaza) || !linkOf.has(entry)) continue
+for (const t of tariffs) {
+  const [plaza, entry] = [numberOf.get(t.plaza) ?? 0, numberOf.get(t.entry) ?? 0]
+  // Zero means paid at the entrance, and less than that is a refund. Those depend on two booths.
+  if (plaza === entry || t.car <= 0 || !linkOf.has(plaza) || !linkOf.has(entry)) continue
   const list = byEntry.get(entry)
-  if (list) list.push([plaza, price])
-  else byEntry.set(entry, [[plaza, price]])
+  if (list) list.push([plaza, t.car])
+  else byEntry.set(entry, [[plaza, t.car]])
 }
 
+interface Trip {
+  from: string
+  to: string
+  listed: number
+  paid: number
+  /** Meters driven without a ticket. */
+  offRoad: number
+}
 const HOUR = 36_000
-const tally = { right: 0, dearer: 0, cheaper: 0, unreached: 0 }
-const wrong: Record<string, string | number>[] = []
+const trips: Trip[] = []
 for (const [entry, list] of byEntry) {
   const start = network.a[linkOf.get(entry)!]
   // Everybody goes through the entrance.
@@ -47,21 +61,45 @@ for (const [entry, list] of byEntry) {
   })
   for (const [plaza, listed] of list) {
     const link = linkOf.get(plaza)!
-    let paid: number | undefined
+    const trip = { from: plazas[entry - 1].name, to: plazas[plaza - 1].name, listed }
+    let [paid, offRoad] = [NaN, Infinity]
     for (let i = 0; i < labels.count; i++) {
-      const parent = labels.parent[i]
-      if (parent < 0 || graph.alias[labels.node[i]] !== network.b[link]) continue
-      if (graph.alias[labels.node[parent]] !== network.a[link]) continue
-      paid = labels.toll[i] - labels.toll[parent]
+      const before = labels.parent[i]
+      if (before < 0 || graph.alias[labels.node[i]] !== network.b[link]) continue
+      if (graph.alias[labels.node[before]] !== network.a[link]) continue
+      paid = labels.toll[i] - labels.toll[before]
+      offRoad = 0
+      for (let at = before; labels.parent[at] >= 0; at = labels.parent[at]) {
+        const previous = labels.parent[at]
+        if (!keepsTicket(labels.node[previous], labels.node[at]))
+          offRoad += labels.meters[at] - labels.meters[previous]
+      }
       break
     }
-    if (paid === undefined) tally.unreached++
-    else if (Math.abs(paid - listed) < 0.5) tally.right++
-    else {
-      tally[paid > listed ? 'dearer' : 'cheaper']++
-      wrong.push({ from: plazas[entry - 1], to: plazas[plaza - 1], entry, plaza, listed, paid })
-    }
+    trips.push({ ...trip, paid, offRoad })
   }
 }
-console.log(tally)
-if (process.argv.includes('--list')) console.table(wrong)
+
+function keepsTicket(from: number, to: number) {
+  for (let arc = graph.firstArc[from]; arc < graph.firstArc[from + 1]; arc++)
+    if (graph.arcHead[arc] === to && graph.arcTicket[arc]) return true
+  return false
+}
+
+/** Tula I and Tula II are booths of the same junction. */
+const junction = (name: string) => name.replace(/ (I+|\d)$/, '')
+const pair = (t: Trip) => `${junction(t.from)} > ${junction(t.to)}`
+const isExact = (t: Trip) => Math.abs(t.paid - t.listed) < 0.5
+const direct = trips.filter((t) => t.offRoad === 0)
+const confirmed = new Set(direct.filter(isExact).map(pair))
+const turning = trips.filter((t) => t.offRoad > 0)
+const unexplained = turning.filter((t) => !confirmed.has(pair(t)))
+console.log({
+  'listed prices': trips.length,
+  exact: direct.filter(isExact).length,
+  wrong: direct.filter((t) => !isExact(t)).length,
+  'exit across the road, exact from the booth on the right side':
+    turning.length - unexplained.length,
+  unexplained: unexplained.length,
+})
+console.table([...direct.filter((t) => !isExact(t)), ...unexplained])

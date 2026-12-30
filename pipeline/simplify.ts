@@ -294,6 +294,18 @@ const spots = <T extends { node: number }>(list: T[]) => list.filter((s) => numb
 // Drivers who said at the entrance how far they are going pay there, and the exit lists a price of
 // zero. Moving the charge to the exit gives the same total without having to guess the future.
 const listed = new Map(extras.tariffs.map((t) => [`${t.plaza} ${t.entry}`, t.car]))
+// Some entrances have two plazas in a row, and each lists the exits that the other one forgot. Their
+// tickets are good for the same trips.
+for (const a of extras.plazas)
+  for (const b of extras.plazas) {
+    if (a === b || a.type !== 'entry' || b.type !== 'entry' || a.name !== b.name) continue
+    if (Math.hypot((a.lon - b.lon) * 105, (a.lat - b.lat) * 111) > 1) continue
+    for (const { plaza, entry, car } of [...extras.tariffs]) {
+      if (entry !== a.id || plaza === a.id || listed.has(`${plaza} ${b.id}`)) continue
+      listed.set(`${plaza} ${b.id}`, car)
+      extras.tariffs.push({ plaza, entry: b.id, car })
+    }
+  }
 const tariffs = extras.tariffs.flatMap((t) => {
   const plaza = plazaIndex.get(t.plaza)
   const entry = plazaIndex.get(t.entry)

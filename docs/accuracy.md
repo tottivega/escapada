@@ -37,15 +37,16 @@ On closed toll roads the price depends on where you got in. `npm run data:check`
 every entrance to every exit that lists a price for it, and compares what the search charges with what
 INEGI says:
 
-| Of 701 listed prices |     |
-| -------------------- | --: |
-| Exact                | 658 |
-| Charges too much     |  26 |
-| Charges too little   |  17 |
+| Of 686 listed prices                                         |     |
+| ------------------------------------------------------------ | --: |
+| Exact                                                        | 645 |
+| Exit across the road, exact from the booth on the right side |  26 |
+| Unexplained                                                  |  15 |
 
-Of the 43 wrong ones, 34 are on one road, Chamapa–Lechería, around the west of Mexico City. Its
-plazas stand in the middle of the road and are entrances for some drivers and exits for others, which
-this model does not have. The worst case there is 137 pesos too little.
+INEGI lists every pair of booths, even when the exit is on the other carriageway and nobody can drive
+straight to it. That explains 26 of them. Of the last 15, ten are around Chamapa and Lechería, west of
+Mexico City. All of them involve leaving the toll road on the way, and none is a direct drive with the
+wrong price.
 
 ## The 3-peso shortcut
 
