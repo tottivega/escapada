@@ -35,8 +35,10 @@ describe('places', () => {
     expect(lost.map((s) => s[1])).toEqual([])
   })
   it('need a boat when they are islands without roads', () => {
-    for (const name of ['Yaxchilán', 'Islas Marietas', 'Isla Espíritu Santo'])
+    for (const name of ['Yaxchilán', 'Islas Marietas', 'Archipiélago Espíritu Santo']) {
+      expect(named(name).length, name).toBeGreaterThan(0)
       for (const site of named(name)) expect(site[8], name).toBe(1)
+    }
     expect(sites.filter((s) => s[8]).length).toBeGreaterThan(20)
   })
   it('have the cities, beaches and wonders that everybody knows', () => {
@@ -64,16 +66,17 @@ describe('places', () => {
         .normalize('NFD')
         .replace(/[^a-z]/gi, '')
         .toLowerCase()
-    const twice = sites.filter((a, i) =>
-      sites.some(
-        (b, j) =>
-          j < i &&
-          a[2] === b[2] &&
-          plain(a[1]) === plain(b[1]) &&
-          kmBetween({ lon: a[4], lat: a[5] }, { lon: b[4], lat: b[5] }) < 3,
-      ),
-    )
-    expect(twice.map((s) => s[1])).toEqual([])
+    const alike = new Map<string, typeof sites>()
+    const twice: string[] = []
+    for (const site of sites) {
+      const [, name, kind, , lon, lat] = site
+      const key = `${kind} ${plain(name)}`
+      const others = alike.get(key) ?? []
+      if (others.some((o) => kmBetween({ lon, lat }, { lon: o[4], lat: o[5] }) < 3))
+        twice.push(name)
+      alike.set(key, [...others, site])
+    }
+    expect(twice).toEqual([])
   })
   it('have a name, a kind and an id of their own', () => {
     expect(new Set(sites.map((s) => s[0])).size).toBe(sites.length)

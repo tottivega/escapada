@@ -78,7 +78,10 @@ export function suggest(
 
   // A hill inside a town that is already on the list is not another trip.
   const trips: Site[] = []
-  for (const place of ranked.sort(byScore).slice(0, TOP).sort((a, b) => b.appeal - a.appeal)) {
+  for (const place of ranked
+    .sort(byScore)
+    .slice(0, TOP)
+    .sort((a, b) => b.appeal - a.appeal)) {
     const site = sites[place.index]
     if (trips.some((t) => kmBetween(t, site) < SAME_TRIP_KM)) place.score *= 0.4
     else trips.push(site)

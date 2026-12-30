@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { Tolls } from '../src/engine/graph.ts'
-import { decodeNetwork, FERRY, toGraph } from '../src/engine/network.ts'
+import { decodeNetwork, FERRY, ONE_WAY, toGraph } from '../src/engine/network.ts'
 import { cutPieces, largest, timesAlong } from '../src/engine/pieces.ts'
 import { passing } from '../src/engine/routes.ts'
 import { arrivals, search, UNREACHED } from '../src/engine/search.ts'
@@ -60,6 +60,19 @@ describe('lighting a road', () => {
     const [start, end] = from(network.a[ferry], 0, ferry)
     expect(start).toBeCloseTo(10)
     expect(end).toBeCloseTo(10 + network.time[ferry] / 600, 3)
+  })
+
+  it('does not light one-way roads backwards', () => {
+    const plain = (l: number) => !network.plaza[l]
+    const oneWay = network.flags.findIndex((flag, l) => (flag & ONE_WAY) !== 0 && plain(l))
+    const twoWay = network.flags.findIndex((flag, l) => !(flag & ONE_WAY) && plain(l))
+    expect(from(network.b[oneWay], 1e6, oneWay)).toEqual([1e6, 1e6])
+    expect(from(network.b[twoWay], 1e6, twoWay)[1]).toBeCloseTo(10)
+  })
+
+  it('stops at a plaza that nobody can pay', () => {
+    const booth = network.plaza.findIndex((plaza) => plaza > 0)
+    expect(from(network.a[booth], 1e6, booth)).toEqual([1e6, 1e6])
   })
 
   it('stops where the money runs out', () => {

@@ -1,4 +1,5 @@
-/** Decides which of the many routes to a place are worth offering, and which one to recommend. */
+// Decides which of the many routes to a place are worth offering, and which one to recommend.
+
 /** Nobody pays more to arrive less than this much earlier. In minutes. */
 export const HARDLY_LATER = 5
 

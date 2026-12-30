@@ -6,10 +6,13 @@ import {
   FERRY,
   landmasses,
   ONE_WAY,
+  TICKET,
   toGraph,
   TOLL_ROAD,
+  UNPAVED,
   type Network,
 } from '../src/engine/network.ts'
+import { waysTo } from '../src/engine/routes.ts'
 import { arrivals, search, UNREACHED } from '../src/engine/search.ts'
 
 /**
@@ -82,4 +85,27 @@ it('burns no gas on a ferry, and knows what is across the water', () => {
   expect(land[2]).toBe(land[0])
   expect(land[4]).toBe(land[3])
   expect(land[3]).not.toBe(land[0])
+})
+
+it('only holds a ticket on roads that hand one out', () => {
+  const tickets = (flag: number) => [
+    ...toGraph({ ...network, flags: Uint8Array.of(0, 0, 0, ONE_WAY, flag) }).arcTicket,
+  ]
+  expect(tickets(TOLL_ROAD)).not.toContain(1)
+  expect(tickets(TICKET)).toContain(1)
+})
+
+it('says which part of the way is by ferry or on a dirt road', () => {
+  const byFerry = { ...network, flags: Uint8Array.of(UNPAVED, 0, FERRY, ONE_WAY, 0) }
+  const graph = toGraph(byFerry)
+  const labels = search(graph, new Tolls([]), [{ node: 1, time: 0, meters: 0 }], {
+    maxTime: 10_000,
+    maxMoney: 1000,
+    fuelPerMeter: 0,
+    minSaving: 0,
+  })
+  const world = { network: byFerry, graph, plazaNames: [] }
+  const way = (node: number) => waysTo(world, { labels, fuelPerMeter: 0 }, node, 2000)[0]
+  expect(way(0)).toMatchObject({ unpavedKm: 1, ferry: false })
+  expect(way(3)).toMatchObject({ unpavedKm: 1, ferry: true })
 })

@@ -1,7 +1,7 @@
 import type { Category } from '../data/places.ts'
 
 /** Pictograms in the style of Mexico's blue tourist signs: white shapes on a 24 by 24 grid. */
-export const PICTOGRAMS: Record<Category, string> = {
+const PICTOGRAMS: Record<Category, string> = {
   town: 'M11 1h2v2h2v2h-2v2.2l4 2.8v4h4v8h-6v-4a3 3 0 0 0-6 0v4H3v-8h4v-4l4-2.8V5H9V3h2z',
   beach:
     'M12.9 3.1C8 1.6 3.6 4.300 2.200 8.700l8.300 2.500L7.400 19H3v2h18v-2H9.500l2.900-7.200 8.300 2.500C22 9.700 17.800 4.500 12.900 3.100z',

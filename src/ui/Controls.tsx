@@ -194,7 +194,7 @@ function TownPicker({
   const [active, setActive] = useState(-1)
   /** Counts up whenever an answer about the location would come too late. */
   const question = useRef(0)
-  const [problem, setProblem] = useState(false)
+  const [problem, setProblem] = useState<'noLocation' | 'farAway' | null>(null)
   const open = typed !== null
   const matches = open ? findTowns(towns, typed).filter((town) => town !== except) : []
   const canLocate = open && !typed && 'geolocation' in navigator
@@ -203,22 +203,25 @@ function TownPicker({
   const pick = (town: Town) => {
     question.current++
     setTyped(null)
-    setProblem(false)
+    setProblem(null)
     onTown(town)
     ;(document.activeElement as HTMLElement | null)?.blur()
   }
   const locate = () => {
     const asked = ++question.current
+    const giveUp = (reason: typeof problem) => {
+      setTyped(null)
+      setProblem(reason)
+    }
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         if (asked !== question.current) return
         const town = nearestTown(towns, coords.longitude, coords.latitude)
-        if (town !== except) pick(town)
+        if (!town) giveUp('farAway')
+        else if (town !== except) pick(town)
       },
       () => {
-        if (asked !== question.current) return
-        setTyped(null)
-        setProblem(true)
+        if (asked === question.current) giveUp('noLocation')
       },
     )
   }
@@ -243,7 +246,10 @@ function TownPicker({
           // Enter does nothing until something is typed or picked with the arrows.
           setActive(-1)
         }}
-        onBlur={() => {
+        onBlur={(e) => {
+          // Leaving the box cancels the question. Answering the browser's own dialog takes the focus
+          // away as well, but the box is still the active element then.
+          if (document.activeElement !== e.currentTarget) question.current++
           setTyped(null)
           onLeave?.()
         }}
@@ -294,7 +300,7 @@ function TownPicker({
           )}
         </ul>
       )}
-      {problem && <p role="alert">{t.noLocation}</p>}
+      {problem && <p role="alert">{t[problem]}</p>}
     </div>
   )
 }

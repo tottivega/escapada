@@ -174,7 +174,8 @@ describe('suggestions', () => {
     expect(suggest(sites, new Float32Array([90, 90]), 120, sunny)).toEqual([1, 0])
   })
   it('does not take silence about the weather for good weather', () => {
-    const sites = [site('ruins', 30), site('ruins', 60), site('beach')]
+    // Apart, or being the same trip would decide instead of the weather.
+    const sites = [site('ruins', 30), site('ruins', 60, { lat: 21 }), site('beach', 0, { lat: 22 })]
     const sky = (i: number) => (i === 0 ? undefined : { ...clear, rain: 70 })
     expect(suggest(sites, new Float32Array([90, 90, 90]), 120, sky)[0]).toBe(1)
   })
@@ -225,7 +226,10 @@ describe('towns', () => {
     expect(findTowns(towns, 'nuevo lion').map((t) => t.name)).toEqual(['Nuevo León'])
   })
   it('finds the nearest one', () => {
-    expect(nearestTown(towns, -89, 20.5).name).toBe('Mérida')
+    expect(nearestTown(towns, -89, 20.5)?.name).toBe('Mérida')
+  })
+  it('finds none for somebody abroad', () => {
+    expect(nearestTown(towns, -3.7, 40.4)).toBeUndefined()
   })
 })
 

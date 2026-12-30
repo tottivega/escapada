@@ -158,7 +158,7 @@ test('without a graphics card there is no map, but the list works, also from the
     HTMLCanvasElement.prototype.getContext = () => null
   })
   await page.goto(`/?desde=${LA_PAZ}`)
-  await expect(page.getByText('no puede dibujar el mapa')).toBeVisible()
+  await expect(page.getByText('No se pudo dibujar el mapa')).toBeVisible()
   // Enter on an untouched box keeps the town.
   await page.getByRole('combobox').focus()
   await page.keyboard.press('Enter')
@@ -171,6 +171,20 @@ test('without a graphics card there is no map, but the list works, also from the
   await expect(page.getByRole('heading', { name, level: 2 })).toBeFocused()
   await page.goBack()
   await expect(row).toBeFocused()
+})
+
+test('says so when the engine does not load', async ({ page }) => {
+  await page.route('**/assets/worker-*', (route) => route.abort())
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('No se pudo')
+  await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible()
+})
+
+test('does not wait forever for a map that does not load', async ({ page }) => {
+  await page.route('**/assets/maplibre-gl-worker-*', (route) => route.abort())
+  await page.goto(`/?desde=${LA_PAZ}`)
+  await expect(places(page).first()).toBeVisible()
+  await expect(page.getByText('No se pudo dibujar el mapa')).toBeVisible()
 })
 
 test('on a phone, scrolling the list of towns does not pick one', async ({ page }) => {

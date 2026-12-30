@@ -121,12 +121,17 @@ export function Detail(p: Props) {
           </a>
         )}
         <button
-          onClick={() =>
-            navigator.clipboard.writeText(location.href).then(() => {
-              setCopied(true)
-              setTimeout(() => setCopied(false), 2000)
-            })
-          }
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(location.href)
+            } catch {
+              // Some browsers do not let pages copy, so people do it by hand.
+              prompt(t.share, location.href)
+              return
+            }
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
+          }}
         >
           {copied ? t.copied : t.share}
         </button>

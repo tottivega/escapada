@@ -19,6 +19,9 @@ import { leavePlace, readLink, writeLink } from './link.ts'
 import { useListPosition } from './use-list-position.ts'
 import { useWeather } from './use-weather.ts'
 
+/** How long the list waits for a map that does not come, once everything else is there. */
+const MAP_PATIENCE = 12_000
+
 interface Places {
   towns: Town[]
   sites: Site[]
@@ -100,18 +103,30 @@ export function App() {
       setPlaces(loaded)
       const find = (key?: string) => loaded.towns.find((town) => town.key === key)
       const friend = find(linked.friend)
-      setOrigins([find(linked.town) ?? loaded.towns[0], ...(friend ? [friend] : [])])
+      const town = find(linked.town) ?? loaded.towns[0]
+      setOrigins(friend && friend !== town ? [town, friend] : [town])
       const linkedSite = loaded.sites.findIndex((s) => s.id === linked.site)
       if (linkedSite >= 0) setChosen(linkedSite)
-      const roadMap = await RoadMap.create(container.current!, loaded.towns, loaded.sites, {
-        onSite: (index) => open(index),
-        onTown: (index) =>
+      const events = {
+        onSite: (index: number) => open(index),
+        // An open place stays open, to compare how to get there from another town.
+        onTown: (index: number) => {
+          setOptions(null)
           setOrigins(([, friend]) => {
             const town = loaded.towns[index]
             return friend && friend !== town ? [town, friend] : [town]
-          }),
-      }).catch((error) => {
-        // Without a graphics card there is no map, but the list does not need one.
+          })
+        },
+      }
+      const patience = roads.then(() => new Promise((resolve) => setTimeout(resolve, MAP_PATIENCE)))
+      const roadMap = await RoadMap.create(
+        container.current!,
+        loaded.towns,
+        loaded.sites,
+        events,
+        patience,
+      ).catch((error) => {
+        // The list does not need a map.
         console.error('map', error)
         return null
       })
@@ -275,8 +290,11 @@ export function App() {
   }, [options])
 
   useEffect(() => {
-    if (chosen === null || !options) return
-    const paths = options.flatMap((ways, i) => (ways[picked[i]] ? [ways[picked[i]].path] : []))
+    if (chosen === null) return
+    // While the ways from another town are on their way, there is no route to show.
+    const paths = (options ?? []).flatMap((ways, i) =>
+      ways[picked[i]] ? [ways[picked[i]].path] : [],
+    )
     // Move the map once per place. After that, the view belongs to the user.
     const key = [chosen, ...origins.map((o) => o.key)].join()
     const isNew = paths.length > 0 && framed.current !== key

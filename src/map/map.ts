@@ -69,14 +69,17 @@ export class RoadMap {
   /** The latest data of every source that changes. */
   private shown = new Map<string, SourceData>()
 
+  /** Fails without a graphics card, or when it is not there by the time that `patience` ends. */
   static async create(
     container: HTMLElement,
     towns: Town[],
     sites: Site[],
     events: MapEvents,
+    patience: Promise<unknown>,
   ): Promise<RoadMap> {
     // Labels are drawn with the page's own font, which has to be there first.
-    await document.fonts.load('600 16px "Overpass Variable"').catch(() => {})
+    const font = document.fonts.load('600 16px "Overpass Variable"').catch(() => {})
+    await Promise.race([font, patience])
     const map = new MapLibre({
       container,
       bounds: MEXICO,
@@ -110,7 +113,11 @@ export class RoadMap {
       new AttributionControl({ compact: true, customAttribution: 'INEGI · SIC · SMN' }),
     )
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
-    await new Promise<void>((resolve) => map.once('load', () => resolve()))
+    const loaded = new Promise((resolve) => map.once('load', () => resolve(true)))
+    if (!(await Promise.race([loaded, patience.then(() => false)]))) {
+      map.remove()
+      throw new Error('the map did not load')
+    }
     const result = new RoadMap(map, towns, sites)
     // Not part of the style, because the map would wait forever for outlines that do not come.
     result.show('states', `${import.meta.env.BASE_URL}data/states.json`)

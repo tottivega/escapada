@@ -63,9 +63,9 @@ export async function loadPlaces(): Promise<{ towns: Town[]; sites: Site[] }> {
       capitals: string[]
       towns: [string, string, number, number, number, number, string][]
     }>('data/towns.json'),
-    json<
-      [string, string, Category, number, number, number, number, beyond?: number, boat?: 1][]
-    >('data/sites.json'),
+    json<[string, string, Category, number, number, number, number, beyond?: number, boat?: 1][]>(
+      'data/sites.json',
+    ),
   ])
   const capitals = new Set(towns.capitals)
   return {
@@ -162,31 +162,31 @@ const fold = (s: string) =>
 /** What people type instead of the official words. */
 const SHORT = new Map(
   Object.entries({
-  cd: 'ciudad',
-  sta: 'santa',
-  sto: 'santo',
-  sn: 'san',
-  gpe: 'guadalupe',
-  jalapa: 'xalapa',
-  nl: 'nuevo leon',
-  bc: 'baja california',
-  bcs: 'baja california sur',
-  slp: 'san luis potosi',
-  qroo: 'quintana roo',
-  edomex: 'estado de mexico',
-  edo: 'estado',
-  gto: 'guanajuato',
-  qro: 'queretaro',
-  ags: 'aguascalientes',
-  hgo: 'hidalgo',
-  gro: 'guerrero',
-  dgo: 'durango',
-  tamps: 'tamaulipas',
-  pto: 'puerto',
-  gdl: 'guadalajara',
-  mty: 'monterrey',
-  tj: 'tijuana',
-}),
+    cd: 'ciudad',
+    sta: 'santa',
+    sto: 'santo',
+    sn: 'san',
+    gpe: 'guadalupe',
+    jalapa: 'xalapa',
+    nl: 'nuevo leon',
+    bc: 'baja california',
+    bcs: 'baja california sur',
+    slp: 'san luis potosi',
+    qroo: 'quintana roo',
+    edomex: 'estado de mexico',
+    edo: 'estado',
+    gto: 'guanajuato',
+    qro: 'queretaro',
+    ags: 'aguascalientes',
+    hgo: 'hidalgo',
+    gro: 'guerrero',
+    dgo: 'durango',
+    tamps: 'tamaulipas',
+    pto: 'puerto',
+    gdl: 'guadalajara',
+    mty: 'monterrey',
+    tj: 'tijuana',
+  }),
 )
 const CAPITAL = /^(cdmx|d\.?f\.?|mexico d\.?f\.?|mexico city|distrito federal)$/
 
@@ -247,8 +247,12 @@ function distance(a: string, b: string): number {
   return row[b.length]
 }
 
-export function nearestTown(towns: Town[], lon: number, lat: number): Town {
+/** In degrees, about 100 km. Whoever is further from every town is not in Mexico. */
+const NOT_HERE = 0.9
+
+export function nearestTown(towns: Town[], lon: number, lat: number): Town | undefined {
   const squash = Math.cos((lat * Math.PI) / 180)
   const distance = (t: Town) => Math.hypot((t.lon - lon) * squash, t.lat - lat)
-  return towns.reduce((best, t) => (distance(t) < distance(best) ? t : best))
+  const nearest = towns.reduce((best, t) => (distance(t) < distance(best) ? t : best))
+  return distance(nearest) < NOT_HERE ? nearest : undefined
 }

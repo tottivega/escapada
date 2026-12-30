@@ -18,6 +18,7 @@ const es = {
   noTown: 'No encontramos ese lugar',
   nearMe: 'Usar mi ubicación',
   noLocation: 'No pudimos ubicarte. Escribe tu ciudad.',
+  farAway: 'No hay ciudades de México cerca de ti. Escribe una.',
   loading: 'Cargando las carreteras del país',
   within: (n: string) => `${n} lugares a tu alcance`,
   withinBoth: (n: string) => `${n} lugares para verse`,
@@ -55,7 +56,7 @@ const es = {
     `La carretera termina a ${km} km. El resto es en lancha, y no está en la cuenta.`,
   beyond: (km: number) =>
     `La carretera más cercana pasa a ${km} km del punto que marca el mapa, en línea recta.`,
-  noMap: 'Este navegador no puede dibujar el mapa. La lista sí funciona.',
+  noMap: 'No se pudo dibujar el mapa. La lista sí funciona.',
   weather: 'Clima',
   rain: (n: number) => `${n}% lluvia`,
   sky: (words: string) => words.toLowerCase(),
@@ -116,6 +117,7 @@ const en: typeof es = {
   noTown: 'We could not find that place',
   nearMe: 'Use my location',
   noLocation: 'We could not locate you. Type your city.',
+  farAway: 'There are no Mexican towns near you. Type one.',
   loading: 'Loading every road in Mexico',
   within: (n) => `${n} places within reach`,
   withinBoth: (n: string) => `${n} places to meet`,
@@ -151,7 +153,7 @@ const en: typeof es = {
   plusBoat: 'plus a boat',
   boat: (km) => `The road ends ${km} km away. The rest is by boat, and it is not in the bill.`,
   beyond: (km) => `The closest road is ${km} km from the point on the map, in a straight line.`,
-  noMap: 'This browser cannot draw the map. The list still works.',
+  noMap: 'The map could not be drawn. The list still works.',
   weather: 'Weather',
   rain: (n) => `${n}% rain`,
   sky: (words) => SKIES[words] ?? words.toLowerCase(),
@@ -212,8 +214,9 @@ export const number = (n: number) => Math.round(n).toLocaleString('es-MX')
 export const pesos = (n: number) => `${n < 0 ? '−' : ''}$${number(Math.abs(n))}`
 
 export function duration(minutes: number): string {
+  const exact = Math.max(1, Math.round(minutes))
+  if (exact < 60) return `${exact} min`
   const rounded = Math.round(minutes / 5) * 5
-  if (minutes < 60) return `${Math.max(1, Math.round(minutes))} min`
   const h = Math.floor(rounded / 60)
   const m = rounded % 60
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`

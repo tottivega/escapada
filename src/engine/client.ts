@@ -21,6 +21,7 @@ export class Engine {
   private worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   private busy = false
   private waiting: Request | null = null
+  private budget = NaN
 
   constructor(events: EngineEvents) {
     this.worker.onmessage = ({ data }: MessageEvent<Response>) => {
@@ -37,7 +38,8 @@ export class Engine {
         }
       }
     }
-    this.worker.onerror = (e) => events.onFailed(e.message)
+    // A worker that does not even load gives no message.
+    this.worker.onerror = (e) => events.onFailed(e.message || 'the engine did not load')
     this.send({ type: 'load', base: import.meta.env.BASE_URL })
   }
 
@@ -48,10 +50,13 @@ export class Engine {
 
   /** Finds everything within reach of a town, or of two towns at once. */
   setOrigins(nodes: number[], pesosPerKm: number, budget: number) {
+    this.budget = budget
     this.ask({ type: 'origins', nodes, pesosPerKm, budget })
   }
 
   setBudget(budget: number) {
+    if (budget === this.budget) return
+    this.budget = budget
     // A new origin that is still waiting must not be forgotten, only updated.
     if (this.waiting?.type === 'origins') this.waiting = { ...this.waiting, budget }
     else this.ask({ type: 'budget', budget })
