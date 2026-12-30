@@ -1,0 +1,90 @@
+import { FERRY, UNPAVED, type Network, type RoutableGraph } from './network.ts'
+import type { RouteOption } from './protocol.ts'
+import { trace, type Labels } from './search.ts'
+import { worthShowing, type Way } from './value.ts'
+
+export const TICKS_PER_MINUTE = 600
+
+export interface World {
+  network: Network
+  graph: RoutableGraph
+  plazaNames: string[]
+}
+
+/** Every sensible way to get to a node, from fastest to cheapest. */
+export function waysTo(
+  world: World,
+  trip: { labels: Labels; fuelPerMeter: number },
+  node: number,
+  budget: number,
+): RouteOption[] {
+  const { labels, fuelPerMeter } = trip
+  const { graph } = world
+  const options: Way[] = []
+  let cheapest = Infinity
+  for (let i = 0; i < labels.count; i++) {
+    if (graph.alias[labels.node[i]] !== node) continue
+    const cost = labels.toll[i] + labels.meters[i] * fuelPerMeter
+    if (cost >= cheapest) continue
+    cheapest = cost
+    options.push({ label: i, cost, minutes: labels.time[i] / TICKS_PER_MINUTE })
+  }
+  return worthShowing(options, budget / 2).map((way) =>
+    describe(world, trip.labels, way.label, fuelPerMeter),
+  )
+}
+
+function describe(
+  { network, graph, plazaNames }: World,
+  labels: Labels,
+  label: number,
+  fuelPerMeter: number,
+): RouteOption {
+  const route = trace(labels, label)
+  const path: [number, number][] = []
+  const plazas: RouteOption['plazas'] = []
+  let unpaved = 0
+  let ferry = false
+  const { lon, lat, shapeStart, shape, flags, meters, plaza } = network
+  const origin = graph.alias[labels.node[route[0]]]
+  path.push([lon[origin] / 1e5, lat[origin] / 1e5])
+  for (let i = 1; i < route.length; i++) {
+    const way = wayBetween(graph, labels, route[i - 1], route[i])
+    const link = way >> 1
+    if (flags[link] & UNPAVED) unpaved += meters[link]
+    if (flags[link] & FERRY) ferry = true
+    const paid = labels.toll[route[i]] - labels.toll[route[i - 1]]
+    if (plaza[link] && paid !== 0) plazas.push({ name: plazaNames[plaza[link] - 1], price: paid })
+    const bends: [number, number][] = []
+    for (let p = shapeStart[link]; p < shapeStart[link + 1]; p++)
+      bends.push([shape[p * 2] / 1e5, shape[p * 2 + 1] / 1e5])
+    if (way & 1) bends.reverse()
+    const end = graph.alias[labels.node[route[i]]]
+    path.push(...bends, [lon[end] / 1e5, lat[end] / 1e5])
+  }
+  return {
+    minutes: labels.time[label] / TICKS_PER_MINUTE,
+    km: labels.meters[label] / 1000,
+    toll: labels.toll[label],
+    fuel: labels.meters[label] * fuelPerMeter,
+    unpavedKm: unpaved / 1000,
+    ferry,
+    plazas,
+    path,
+  }
+}
+
+/** The arc that took the route from one label to the next. */
+function wayBetween(graph: RoutableGraph, labels: Labels, from: number, to: number): number {
+  const node = labels.node[from]
+  const took = labels.time[to] - labels.time[from]
+  const length = labels.meters[to] - labels.meters[from]
+  for (let arc = graph.firstArc[node]; arc < graph.firstArc[node + 1]; arc++)
+    if (
+      graph.arcHead[arc] === labels.node[to] &&
+      graph.arcTime[arc] === took &&
+      graph.arcMeters[arc] === length
+    )
+      return graph.arcLink[arc]
+  throw new Error('route is not connected')
+}

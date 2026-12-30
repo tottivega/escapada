@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { CATEGORIES } from '../src/data/places.ts'
 import { Tolls } from '../src/engine/graph.ts'
 import { decodeNetwork, landmasses, toGraph } from '../src/engine/network.ts'
+import { waysTo } from '../src/engine/routes.ts'
 import { arrivals, search } from '../src/engine/search.ts'
 
 const read = (name: string) => readFileSync(new URL(`../public/data/${name}`, import.meta.url))
@@ -50,15 +51,16 @@ describe('the road network', () => {
     json('tolls.json').tariffs.map(([plaza, entry, car]: number[]) => ({ plaza, entry, car })),
   )
   const graph = toGraph(network)
-  const from = (key: string) => {
-    const labels = search(graph, tolls, [{ node: town(key)[2], time: 0, meters: 0 }], {
+  const fuelPerMeter = 24 / 13000
+  const drive = (key: string) =>
+    search(graph, tolls, [{ node: town(key)[2], time: 0, meters: 0 }], {
       maxTime: 6 * 36000,
-      maxMoney: 5000,
-      fuelPerMeter: 24 / 13000,
+      maxMoney: 2500,
+      fuelPerMeter,
       minSaving: 3,
     })
-    return arrivals(labels, network.nodeCount, 5000, 0, graph.alias).time
-  }
+  const from = (key: string) =>
+    arrivals(drive(key), network.nodeCount, 2500, fuelPerMeter, graph.alias).time
   it('takes from Mexico City as long as anyone would expect', () => {
     const time = from('090150001')
     const hours = (key: string) => time[town(key)[2]] / 36000
@@ -72,5 +74,33 @@ describe('the road network', () => {
     const of = (key: string) => land[town(key)[2]]
     expect(of('230010001')).not.toBe(of('230050001')) // Cozumel, Cancún
     expect(of('090150001')).toBe(of('190390001')) // Mexico City, Monterrey
+  })
+  it('sends bills that add up, for roads that are as long as they say', () => {
+    const world = { network, graph, plazaNames: json('tolls.json').plazas as string[] }
+    const [, , start] = town('090150001')
+    const labels = drive('090150001')
+    const all = sites
+      .filter((_, i) => i % 60 === 0)
+      .flatMap(([, name, , node]) =>
+        waysTo(world, { labels, fuelPerMeter }, node, 5000).map((way) => ({ name, node, way })),
+      )
+    expect(all.length).toBeGreaterThan(100)
+    const at = (node: number) => [network.lon[node] / 1e5, network.lat[node] / 1e5]
+    for (const { name, node, way } of all) {
+      const paid = way.plazas.reduce((sum, plaza) => sum + plaza.price, 0)
+      expect(paid, name).toBeCloseTo(way.toll, 1)
+      for (const plaza of way.plazas) expect(plaza.name, name).toBeTruthy()
+      expect(way.fuel, name).toBeCloseTo(way.km * 1000 * fuelPerMeter, 3)
+      expect(way.path[0], name).toEqual(at(start))
+      expect(way.path.at(-1), name).toEqual(at(node))
+      const drawn = way.path.slice(1).reduce((km, [lon, lat], i) => {
+        const [x, y] = way.path[i]
+        const squash = Math.cos((lat * Math.PI) / 180)
+        return km + Math.hypot((lon - x) * squash, lat - y) * 111.2
+      }, 0)
+      // Curves are drawn with fewer bends than they have, so never longer and only a bit shorter.
+      expect(drawn / way.km, name).toBeGreaterThan(0.9)
+      expect(drawn / way.km, name).toBeLessThan(1.01)
+    }
   })
 })

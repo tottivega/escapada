@@ -1,28 +1,18 @@
 import { Tolls } from './graph.ts'
-import {
-  decodeNetwork,
-  FERRY,
-  landmasses,
-  toGraph,
-  UNPAVED,
-  type Network,
-  type RoutableGraph,
-} from './network.ts'
+import { decodeNetwork, landmasses, toGraph } from './network.ts'
 import { cutPieces, largest, timesAlong, type Cut } from './pieces.ts'
-import { MAX_BUDGET, MAX_HOURS, type Request, type Response, type RouteOption } from './protocol.ts'
-import { arrivals, search, trace, UNREACHED, type Labels } from './search.ts'
-import { bestValue, HARDLY_LATER, worthShowing, type Way } from './value.ts'
+import { MAX_BUDGET, MAX_HOURS, type Request, type Response } from './protocol.ts'
+import { TICKS_PER_MINUTE, waysTo, type World } from './routes.ts'
+import { arrivals, search, UNREACHED, type Labels } from './search.ts'
+import { bestValue, HARDLY_LATER } from './value.ts'
 
 /** Skipping routes that save less than this keeps the search instant. See docs/accuracy.md. */
 const MIN_SAVING = 3
-const TICKS_PER_MINUTE = 600
 /** Bends under about 300 m do not show when the country is in view. In fractions of the world. */
 const FAR_TOLERANCE = 300 / 40_075_000
 
-let network: Network
-let graph: RoutableGraph
+let world: World
 let tolls: Tolls
-let plazaNames: string[]
 let siteNodes: Uint32Array
 let landOf: Uint32Array
 let near: Cut
@@ -69,10 +59,9 @@ async function load(request: Extract<Request, { type: 'load' }>) {
   ])
   if (!packed.ok || !packed.body) throw new Error(`network.bin answered ${packed.status}`)
   const stream = packed.body.pipeThrough(new DecompressionStream('gzip'))
-  network = decodeNetwork(new Uint8Array(await new globalThis.Response(stream).arrayBuffer()))
-  graph = toGraph(network)
+  const network = decodeNetwork(new Uint8Array(await new globalThis.Response(stream).arrayBuffer()))
+  world = { network, graph: toGraph(network), plazaNames: tollData.plazas }
   landOf = landmasses(network)
-  plazaNames = tollData.plazas
   tolls = new Tolls(
     (tollData.tariffs as [number, number, number][]).map(([plaza, entry, car]) => ({
       plaza,
@@ -91,7 +80,7 @@ async function load(request: Extract<Request, { type: 'load' }>) {
 
 function travel(origin: number, fuelPerMeter: number): Trip {
   const started = performance.now()
-  const labels = search(graph, tolls, [{ node: origin, time: 0, meters: 0 }], {
+  const labels = search(world.graph, tolls, [{ node: origin, time: 0, meters: 0 }], {
     maxTime: MAX_HOURS * 60 * TICKS_PER_MINUTE,
     // Budgets cover the round trip, and the way back is taken to cost the same.
     maxMoney: MAX_BUDGET / 2,
@@ -102,6 +91,7 @@ function travel(origin: number, fuelPerMeter: number): Trip {
 }
 
 function sendArrivals(budget: number, fresh: boolean) {
+  const { network, graph } = world
   const all = trips.map(({ labels, fuelPerMeter }) => {
     const { time, label } = arrivals(
       labels,
@@ -158,70 +148,5 @@ function sendArrivals(budget: number, fresh: boolean) {
 }
 
 function sendRoutes(node: number, budget: number) {
-  post({ type: 'routes', node, options: trips.map((trip) => waysTo(trip, node, budget)) })
-}
-
-/** Every sensible way to get to a node, from fastest to cheapest. */
-function waysTo(trip: Trip, node: number, budget: number): RouteOption[] {
-  const { labels, fuelPerMeter } = trip
-  const options: Way[] = []
-  let cheapest = Infinity
-  for (let i = 0; i < labels.count; i++) {
-    if (graph.alias[labels.node[i]] !== node) continue
-    const cost = labels.toll[i] + labels.meters[i] * fuelPerMeter
-    if (cost >= cheapest) continue
-    cheapest = cost
-    options.push({ label: i, cost, minutes: labels.time[i] / TICKS_PER_MINUTE })
-  }
-  return worthShowing(options, budget / 2).map((way) => describe(trip, way.label))
-}
-
-function describe({ labels, fuelPerMeter }: Trip, label: number): RouteOption {
-  const route = trace(labels, label)
-  const path: [number, number][] = []
-  const plazas: RouteOption['plazas'] = []
-  let unpaved = 0
-  let ferry = false
-  const { lon, lat, shapeStart, shape, flags, meters, plaza } = network
-  const origin = graph.alias[labels.node[route[0]]]
-  path.push([lon[origin] / 1e5, lat[origin] / 1e5])
-  for (let i = 1; i < route.length; i++) {
-    const way = wayBetween(labels, route[i - 1], route[i])
-    const link = way >> 1
-    if (flags[link] & UNPAVED) unpaved += meters[link]
-    if (flags[link] & FERRY) ferry = true
-    const paid = labels.toll[route[i]] - labels.toll[route[i - 1]]
-    if (plaza[link] && paid !== 0) plazas.push({ name: plazaNames[plaza[link] - 1], price: paid })
-    const bends: [number, number][] = []
-    for (let p = shapeStart[link]; p < shapeStart[link + 1]; p++)
-      bends.push([shape[p * 2] / 1e5, shape[p * 2 + 1] / 1e5])
-    if (way & 1) bends.reverse()
-    const end = graph.alias[labels.node[route[i]]]
-    path.push(...bends, [lon[end] / 1e5, lat[end] / 1e5])
-  }
-  return {
-    minutes: labels.time[label] / TICKS_PER_MINUTE,
-    km: labels.meters[label] / 1000,
-    toll: labels.toll[label],
-    fuel: labels.meters[label] * fuelPerMeter,
-    unpavedKm: unpaved / 1000,
-    ferry,
-    plazas,
-    path,
-  }
-}
-
-/** The arc that took the route from one label to the next. */
-function wayBetween(labels: Labels, from: number, to: number): number {
-  const node = labels.node[from]
-  const took = labels.time[to] - labels.time[from]
-  const length = labels.meters[to] - labels.meters[from]
-  for (let arc = graph.firstArc[node]; arc < graph.firstArc[node + 1]; arc++)
-    if (
-      graph.arcHead[arc] === labels.node[to] &&
-      graph.arcTime[arc] === took &&
-      graph.arcMeters[arc] === length
-    )
-      return graph.arcLink[arc]
-  throw new Error('route is not connected')
+  post({ type: 'routes', node, options: trips.map((trip) => waysTo(world, trip, node, budget)) })
 }
