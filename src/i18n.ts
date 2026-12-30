@@ -57,6 +57,7 @@ const es = {
   beyond: (km: number) =>
     `La carretera más cercana pasa a ${km} km del punto que marca el mapa, en línea recta.`,
   noMap: 'No se pudo dibujar el mapa. La lista sí funciona.',
+  slowMap: 'El mapa está tardando. La lista ya funciona.',
   weather: 'Clima',
   rain: (n: number) => `${n}% lluvia`,
   sky: (words: string) => words.toLowerCase(),
@@ -154,6 +155,7 @@ const en: typeof es = {
   boat: (km) => `The road ends ${km} km away. The rest is by boat, and it is not in the bill.`,
   beyond: (km) => `The closest road is ${km} km from the point on the map, in a straight line.`,
   noMap: 'The map could not be drawn. The list still works.',
+  slowMap: 'The map is taking a while. The list already works.',
   weather: 'Weather',
   rain: (n) => `${n}% rain`,
   sky: (words) => SKIES[words] ?? words.toLowerCase(),

@@ -180,11 +180,19 @@ test('says so when the engine does not load', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible()
 })
 
-test('does not wait forever for a map that does not load', async ({ page }) => {
-  await page.route('**/assets/maplibre-gl-worker-*', (route) => route.abort())
-  await page.goto(`/?desde=${LA_PAZ}`)
+test('the list does not wait for a slow map, which can still arrive later', async ({ page }) => {
+  let letGo = () => {}
+  const held = new Promise<void>((resolve) => (letGo = resolve))
+  await page.route('**/assets/maplibre-gl-worker-*', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto(`/?desde=${LA_PAZ}&horas=3&pesos=2500`)
   await expect(places(page).first()).toBeVisible()
-  await expect(page.getByText('No se pudo dibujar el mapa')).toBeVisible()
+  await expect(page.getByText('El mapa está tardando')).toBeVisible()
+  letGo()
+  await expect(page.getByText('El mapa está tardando')).toBeHidden()
+  await expect.poll(() => litPixels(page)).toBeGreaterThan(500)
 })
 
 test('on a phone, scrolling the list of towns does not pick one', async ({ page }) => {

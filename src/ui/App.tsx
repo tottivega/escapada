@@ -19,8 +19,8 @@ import { leavePlace, readLink, writeLink } from './link.ts'
 import { useListPosition } from './use-list-position.ts'
 import { useWeather } from './use-weather.ts'
 
-/** How long the list waits for a map that does not come, once everything else is there. */
-const MAP_PATIENCE = 12_000
+/** How long the list waits for the map, once everything else is there. */
+const MAP_PATIENCE = 8_000
 
 interface Places {
   towns: Town[]
@@ -45,9 +45,10 @@ export function App() {
 
   const [places, setPlaces] = useState<Places | null>(null)
   const [stories, setStories] = useState<Stories | null>(null)
-  const [ready, setReady] = useState(false)
+  /** When the map comes late, the list starts without it, and everything runs again for the map. */
+  const [ready, setReady] = useState<false | 'list' | 'all'>(false)
   const [failure, setFailure] = useState<string | null>(null)
-  const [noMap, setNoMap] = useState(false)
+  const [mapProblem, setMapProblem] = useState<'noMap' | 'slowMap' | null>(null)
   /** One town, or two when people want to meet. */
   const [origins, setOrigins] = useState<Town[]>([])
   const [hours, setHours] = useState(linked.hours)
@@ -118,25 +119,25 @@ export function App() {
           })
         },
       }
-      const patience = roads.then(() => new Promise((resolve) => setTimeout(resolve, MAP_PATIENCE)))
-      const roadMap = await RoadMap.create(
-        container.current!,
-        loaded.towns,
-        loaded.sites,
-        events,
-        patience,
-      ).catch((error) => {
-        // The list does not need a map.
-        console.error('map', error)
-        return null
-      })
+      const drawing = RoadMap.create(container.current!, loaded.towns, loaded.sites, events).catch(
+        (error) => {
+          // Without a graphics card there is no map, but the list does not need one.
+          console.error('map', error)
+          return null
+        },
+      )
+      const network = await roads
+      const patience = new Promise((resolve) => setTimeout(resolve, MAP_PATIENCE, 'late'))
+      if ((await Promise.race([drawing, patience])) === 'late' && !gone) {
+        setMapProblem('slowMap')
+        setReady('list')
+      }
+      const roadMap = await drawing
       if (gone) return roadMap?.map.remove()
       map.current = roadMap
-      setNoMap(!roadMap)
-      const network = await roads
-      if (gone) return
       roadMap?.setRoads(network)
-      setReady(true)
+      setMapProblem(roadMap ? null : 'noMap')
+      setReady('all')
     }
     start().catch((error) => setFailure(String(error)))
     // The map is useful without photos, so nothing waits for them.
@@ -426,7 +427,7 @@ export function App() {
         </footer>
       </div>
       <div className="map" ref={container}>
-        {noMap && <p>{t.noMap}</p>}
+        {mapProblem && <p>{t[mapProblem]}</p>}
       </div>
     </main>
   )

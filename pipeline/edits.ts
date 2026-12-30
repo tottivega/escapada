@@ -353,6 +353,224 @@ export const DESCRIPTIONS: Record<string, Words> = {
   z78: ['Antigua capital zapoteca', 'Ancient Zapotec capital'],
   z31: ['Zona arqueológica mexica', 'Aztec archaeological site'],
   t180150038: ['Pueblo mágico en una isla de Nayarit', 'Magic town on an island in Nayarit'],
+  z116: [
+    'Donde se encontró la primera cabeza colosal olmeca',
+    'Where the first colossal Olmec head was found',
+  ],
+  i3203: [
+    'Pirámides mayas en la selva, al norte de Bacalar',
+    'Maya pyramids in the jungle, north of Bacalar',
+  ],
+  i8358: ['Volcán que nació en 1759', 'Volcano that was born in 1759'],
+  i9365: [
+    'Volcán que hizo erupción por última vez en el siglo XIX',
+    'Volcano that last erupted in the 19th century',
+  ],
+  z16: [
+    'Ciudad maya sobre un cenote, cerca de Montebello',
+    'Maya city above a cenote, near Montebello',
+  ],
+  m1664: [
+    'Biblioteca pública de 1646, considerada la primera de América',
+    'Public library from 1646, considered the first in the Americas',
+  ],
+  i246: ['Grutas con pinturas olmecas', 'Caves with Olmec paintings'],
+  i3137: [
+    'Ciudad maya de torres que imitan pirámides',
+    'Maya city of towers that imitate pyramids',
+  ],
+  i3270: ['Cenote donde los mayas arrojaban ofrendas', 'Cenote where the Maya threw offerings'],
+  q1014974: [
+    'Cerro donde, según la tradición, se apareció la Virgen de Guadalupe',
+    'Hill where the Virgin of Guadalupe appeared, according to tradition',
+  ],
+  z3: ['Ciudad maya con un gran friso de estuco', 'Maya city with a large stucco frieze'],
+  z6: [
+    'Ciudad maya con una puerta en forma de fauces de monstruo',
+    'Maya city with a doorway shaped like the jaws of a monster',
+  ],
+  z109: [
+    'Capital de los totonacas, los primeros aliados de Cortés',
+    'Capital of the Totonacs, the first allies of Cortés',
+  ],
+  i13757: [
+    'Una de las montañas más altas del norte de México',
+    'One of the highest mountains in northern Mexico',
+  ],
+  q2256382: [
+    'Volcán junto al Pico de Orizaba, con el Gran Telescopio Milimétrico en la cima',
+    'Volcano next to Pico de Orizaba, with the Large Millimeter Telescope on top',
+  ],
+  z32: ['Ciudad matlatzinca con un templo redondo', 'Matlatzinca city with a round temple'],
+  z99: ['Ciudad maya construida con ladrillos', 'Maya city built with bricks'],
+  i668: [
+    'Los dos volcanes que se ven desde la Ciudad de México',
+    'The two volcanoes that Mexico City sees on a clear day',
+  ],
+  i3134: [
+    'Ciudad maya famosa por su edificio de tres torres',
+    'Maya city famous for its building with three towers',
+  ],
+  i6694: [
+    'Bosque de pinos y encinos en lo alto del desierto',
+    'Forest of pines and oaks high above the desert',
+  ],
+  i9809: ['Volcán entre campos de agave azul', 'Volcano above the fields of blue agave'],
+  q4847102: ['Cañones y montañas alrededor de Monterrey', 'Canyons and mountains around Monterrey'],
+  z10: ['Ciudad maya con un palacio de tres pisos', 'Maya city with a three-story palace'],
+  z125: [
+    'Grutas habitadas desde hace miles de años',
+    'Caves that people have used for thousands of years',
+  ],
+  m854: [
+    'Palacio barroco donde vivió el emperador Iturbide',
+    'Baroque palace where Emperor Iturbide lived',
+  ],
+  i6375: [
+    'Bahía llena de islas, visitada por el tiburón ballena',
+    'Bay full of islands, visited by whale sharks',
+  ],
+  i15052: [
+    'Montaña en forma de silla de montar, símbolo de Monterrey',
+    'Saddle-shaped mountain, the symbol of Monterrey',
+  ],
+  i15270: [
+    'Volcán que sepultó Cuicuilco bajo su lava',
+    'Volcano that buried Cuicuilco under its lava',
+  ],
+  q81291: ['El segundo lago más grande de México', 'The second largest lake in Mexico'],
+  q633166: ['Desierto famoso por sus leyendas', 'Desert known for its legends'],
+  q2290344: [
+    'Uno de los sistemas de cuevas inundadas más largos del mundo',
+    'One of the longest flooded cave systems in the world',
+  ],
+  q1706069: [
+    'Catedral de torres amarillas, símbolo de la ciudad',
+    'Cathedral with yellow spires, the symbol of the city',
+  ],
+  q2942237: [
+    'Catedral de cantera verde, junto al zócalo',
+    'Cathedral of green stone, next to the main square',
+  ],
+  z45: [
+    'Ciudad antigua con rostros olmecas tallados en piedra',
+    'Ancient city with Olmec faces carved in stone',
+  ],
+  z38: ['Pirámide rodeada de serpientes de piedra', 'Pyramid surrounded by stone serpents'],
+  z97: ['Puerto maya desde donde se cruzaba a Cozumel', 'Maya port for the crossing to Cozumel'],
+  z98: [
+    'Ciudad maya con pinturas murales, cerca de la costa',
+    'Maya city with murals, near the coast',
+  ],
+  z124: ['Ciudad maya con un laberinto', 'Maya city with a labyrinth'],
+  m767: [
+    'Cabezas colosales olmecas y el arte antiguo de Veracruz',
+    'Colossal Olmec heads and the ancient art of Veracruz',
+  ],
+  i41: ['Bosque con un antiguo convento carmelita', 'Forest with an old Carmelite monastery'],
+  i5814: [
+    'Uno de los cenotes más profundos del mundo',
+    'One of the deepest sinkholes in the world',
+  ],
+  i25369: [
+    'Bosque de montaña al norte de la ciudad de Oaxaca',
+    'Mountain forest just north of Oaxaca City',
+  ],
+  q2613127: [
+    'Lago entre volcanes, en una región famosa por sus brujos',
+    'Lake among volcanoes, in a region famous for its sorcerers',
+  ],
+  q3457136: [
+    'Una de las selvas más grandes de México, hogar del jaguar',
+    'One of the largest rainforests in Mexico, home of the jaguar',
+  ],
+  q3817471: [
+    'La montaña más alta de la península de Baja California',
+    'The highest mountain on the Baja California peninsula',
+  ],
+  q4407286: ['Volcán activo cerca de la costa del Golfo', 'Active volcano near the Gulf coast'],
+  q5758629: [
+    'Una de las catedrales más antiguas de América',
+    'One of the oldest cathedrals in the Americas',
+  ],
+  z178: [
+    'Casas de adobe en una cueva, con un granero en forma de olla',
+    'Adobe houses in a cave, with a granary shaped like a pot',
+  ],
+  z61: [
+    'Capital purépecha con cinco yácatas, junto al lago de Pátzcuaro',
+    'Purépecha capital with five rounded pyramids, by Lake Pátzcuaro',
+  ],
+  z121: [
+    'Pirámide maya con mascarones de estuco, en medio del pueblo',
+    'Maya pyramid with stucco masks, in the middle of town',
+  ],
+  z126: [
+    'Edificio maya con hileras de columnas de piedra',
+    'Maya building with rows of stone columns',
+  ],
+  i57: ['Parque de diversiones con montañas rusas', 'Theme park with roller coasters'],
+  i418: ['Bosque entre la Ciudad de México y Toluca', 'Forest between Mexico City and Toluca'],
+  i2728: [
+    'Lagunas y manglares en la costa de Oaxaca',
+    'Lagoons and mangroves on the coast of Oaxaca',
+  ],
+  i13413: ['Una de las grutas más grandes de México', 'One of the largest cave systems in Mexico'],
+  q1994735: ['Catedral con torres de unos 70 metros', 'Cathedral with towers about 70 meters tall'],
+  q1369633: [
+    'Iglesia churrigueresca de cantera rosa',
+    'Pink stone church in the ornate Churrigueresque style',
+  ],
+  q2779092: [
+    'Iglesia barroca con el interior cubierto de oro',
+    'Baroque church with an interior covered in gold',
+  ],
+  q2344525: ['Tres volcanes en medio del desierto', 'Three volcanoes in the middle of the desert'],
+  q2942252: [
+    'Catedral barroca con la fachada labrada en cantera rosa',
+    'Baroque cathedral with a carved façade of pink stone',
+  ],
+  z12: [
+    'Edificio maya con una puerta en forma de fauces',
+    'Maya building with a doorway shaped like a great mouth',
+  ],
+  z62: ['Relieves olmecas en las rocas de un cerro', 'Olmec carvings on the rocks of a hill'],
+  z110: ['Pirámide en la plaza del pueblo', 'Pyramid in the town square'],
+  m442: [
+    'Edificio de piedra volcánica que Diego Rivera ideó para su colección',
+    'Volcanic stone building that Diego Rivera designed for his collection',
+  ],
+  m462: ['Artes decorativas y diseño', 'Decorative arts and design'],
+  i60: ['La montaña más alta de la Ciudad de México', 'The highest mountain in Mexico City'],
+  i2815: [
+    'La presa de Chicoasén, una de las más altas de América',
+    'The Chicoasén dam, one of the tallest in the Americas',
+  ],
+  i6404: [
+    'Bosque con cóndores y el Observatorio Astronómico Nacional',
+    'Forest with condors and the National Astronomical Observatory',
+  ],
+  i18010: [
+    'El pueblo más importante del valle antes de Monte Albán',
+    'The leading town of the valley before Monte Albán',
+  ],
+  z94: ["Ciudad maya junto a las lagunas de Sian Ka'an", "Maya city by the lagoons of Sian Ka'an"],
+  i331: ['Lagunas entre bosques, cerca de Cuernavaca', 'Lagoons among forests, near Cuernavaca'],
+  i3268: [
+    'Gruta con ofrendas mayas, cerca de Chichén Itzá',
+    'Cave with Maya offerings, near Chichén Itzá',
+  ],
+  i13192: [
+    'Cerro con la estatua monumental de Cristo Rey',
+    'Hill with the monumental statue of Christ the King',
+  ],
+  i14432: ['Zoológico en el Bosque de Chapultepec', 'Zoo in Chapultepec Park'],
+  m804: ['Pintura europea en un palacio neoclásico', 'European painting in a neoclassical palace'],
+  m797: [
+    'Palacio virreinal con una cabeza de serpiente azteca en la esquina',
+    'Colonial palace with an Aztec serpent head in its corner',
+  ],
+  z42: ['Pirámide azteca con su templo reconstruido', 'Aztec pyramid with its temple rebuilt'],
 }
 
 /** Cities worth a trip that have no title. The words after the state are added by simplify.ts. */
