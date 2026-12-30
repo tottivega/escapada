@@ -145,3 +145,18 @@ export function tidyBooth(name: string, stretch: string): string {
     .replace(/ \((\d*[A-Z]?|[A-Z][/.A-Z]*)\)$/, '')
     .replace(/ ([AT]\d|[A-E]|\d - [ES]|Líneas? \d.*|KM .*)$/, '')
 }
+
+/** Photographers sign in many ways. The page links to the photo on Commons for the rest. */
+export function tidyAuthor(author: string): string {
+  const name = author
+    .replace(/^No machine-readable author provided\. (\S+).*$/, '$1')
+    .replace(/~commons.*$/, '')
+    .replace(/^https?:\/\/www\.flickr\.com\/photos\/([^/]+)\/?$/, '$1, Flickr')
+    .replace(/^User:/, '')
+    .replace(/^(The original uploader was|Photo by|Photograph by) /, '')
+    .replace(/ \( .*$| ?[.;]$/, '')
+  if (!name || /^(self|own work|\[\d+\]|(unknown|anonymous)\b.*)$/i.test(name))
+    return 'Wikimedia Commons'
+  // Longer ones were cut at 60.
+  return name.length < 60 ? name : name.replace(/\s+\S*$/, '…')
+}

@@ -23,7 +23,8 @@ import { KINDS } from './kinds.ts'
 import { loadColumns } from './columns.ts'
 import { driveTime, loadRoads } from './network.ts'
 import { loadAttachments } from './routable.ts'
-import { tidyBooth } from './sights.ts'
+import { tidyAuthor, tidyBooth } from './sights.ts'
+import { HERITAGE_CITIES, MAGIC_TOWNS } from './towns.ts'
 import { findTicketRoads } from './tickets.ts'
 
 const OUT = new URL('../public/data/', import.meta.url)
@@ -334,6 +335,12 @@ const CAPITALS =
     ' ',
   )
 
+const raw = (file: string) =>
+  JSON.parse(readFileSync(new URL(`../data/raw/${file}`, import.meta.url), 'utf8'))
+const stateNames: Record<string, string> = {}
+for (const f of raw('states.json').features)
+  stateNames[f.properties.cve_ent] = shortState(f.properties.nomgeo)
+
 save('towns.json', nameTowns(towns))
 save(
   'sites.json',
@@ -363,11 +370,6 @@ console.log({
 
 /** Adds what the search box needs: municipality, state, and people for ranking. */
 function nameTowns(list: typeof towns) {
-  const raw = (file: string) =>
-    JSON.parse(readFileSync(new URL(`../data/raw/${file}`, import.meta.url), 'utf8'))
-  const stateNames: Record<string, string> = {}
-  for (const f of raw('states.json').features)
-    stateNames[f.properties.cve_ent] = shortState(f.properties.nomgeo)
   const municipalities = new Map<string, { name: string; people: number }>()
   for (const state of Object.keys(stateNames))
     for (const m of raw(`municipalities-${state}.json`).datos)
@@ -411,18 +413,31 @@ function shortState(name: string): string {
   return name.replace(/ de (Zaragoza|Ocampo|Ignacio de la Llave)$/, '')
 }
 
+/** Why a town is worth the trip. Wikidata only says that it is the seat of its municipality. */
+function titleOf(key: string): [es: string, en: string] | null {
+  const town = key.startsWith('t') ? key.slice(1) : ''
+  const state = stateNames[town.slice(0, 2)]
+  if (town in HERITAGE_CITIES)
+    return [`Ciudad Patrimonio de la Humanidad, en ${state}`, `World Heritage city in ${state}`]
+  if (town in MAGIC_TOWNS) return [`Pueblo mágico, en ${state}`, `Magic town in ${state}`]
+  return null
+}
+
 /** Photos, credits and words, by site. The page loads them after the map. */
 function tellStories() {
   const credits: Credits = JSON.parse(readFileSync(new URL('credits.json', CACHE), 'utf8'))
   return Object.fromEntries(
     sites.flatMap(({ key, story }) => {
-      if (!story) return []
-      const { photo, es, en, article } = story
-      const credit = /\.(jpe?g|png)$/i.test(photo) ? credits[photo] : null
+      const title = titleOf(key)
+      if (!story) return title ? [[key, [null, ...title, '']]] : []
+      const { photo, article } = story
+      const [es, en] = title ?? [story.es, story.en]
+      const isPhoto = /\.(jpe?g|png)$/i.test(photo) && !/^logo\b/i.test(photo)
+      const credit = isPhoto ? credits[photo] : null
       // Commons files each photo under the start of its name's MD5.
       const file = photo.replaceAll(' ', '_')
       const folder = createHash('md5').update(file).digest('hex').slice(0, 2)
-      const picture = credit ? [file, folder, credit.author, credit.license] : null
+      const picture = credit ? [file, folder, tidyAuthor(credit.author), credit.license] : null
       return [[key, [picture, es ?? '', en ?? '', article ?? '']]]
     }),
   )

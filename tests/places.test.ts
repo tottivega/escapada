@@ -5,6 +5,7 @@ import {
   sameName,
   samePlace,
   similarName,
+  tidyAuthor,
   tidyBooth,
   tidyName,
 } from '../pipeline/sights.ts'
@@ -112,6 +113,22 @@ describe('forecast', () => {
       0, -1,
     ])
   })
+})
+
+describe('photo credits', () => {
+  it.each([
+    ['No machine-readable author provided. Diablote~commonswiki as', 'Diablote'],
+    ['https://www.flickr.com/photos/eltb/', 'eltb, Flickr'],
+    ['User:Gengiskanhg', 'Gengiskanhg'],
+    ['self.', 'Wikimedia Commons'],
+    ['Unknown author Unknown author', 'Wikimedia Commons'],
+    ['Photograph by Mike Peel ( www.mikepeel.net ).', 'Mike Peel'],
+    [
+      'Bernardo García Alonso Persona que aparece en la foto=Eliseo',
+      'Bernardo García Alonso Persona que aparece en la…',
+    ],
+    ['Adavyd', 'Adavyd'],
+  ])('%s is %s', (raw, tidy) => expect(tidyAuthor(raw)).toBe(tidy))
 })
 
 describe('suggestions', () => {
