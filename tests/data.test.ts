@@ -197,6 +197,7 @@ describe('the road network', () => {
     expect(page('140390001', 4, 5)).toContain('Tequila')
     expect(page('200670001', 4, 10)).toEqual(expect.arrayContaining(['Monte Albán', 'Mitla']))
     expect(page('160530001', 4, 10)).toContain('Pátzcuaro') // From Morelia
+    expect(page('071010001', 3, 10)).toContain('Cañón del Sumidero') // From Tuxtla Gutiérrez
     expect(page('010010001', 3, 15)).toContain('Zacatecas') // From Aguascalientes
   })
   it('knows that Cozumel and La Paz are across the water', () => {

@@ -22,8 +22,6 @@ const DRAW: Record<Category, number> = {
 const renown = (site: Site) =>
   Math.min(1, Math.log1p(site.id.startsWith('t') ? site.fame / 2 : site.fame) / Math.log(61))
 
-/** This many languages have an article about the places that people cross the world for. */
-const WONDER = 45
 /** A famous museum is part of a city. These are a trip of their own. */
 const DAY_OUT = new Set<Category>(['ruins', 'nature', 'water', 'beach'])
 
@@ -62,11 +60,13 @@ export function suggest(
   const ranked: { index: number; score: number; appeal: number }[] = []
   sites.forEach((site, index) => {
     if (minutes[index] > limit) return
+    // The more famous a sight, the less it matters that it is close. Monte Albán is 15 minutes from
+    // Oaxaca, and nobody should miss it.
+    const isSight = DAY_OUT.has(site.category) && !site.id.startsWith('t')
+    const atHome = 0.35 + (isSight ? 0.6 * renown(site) : 0)
+    const far = Math.min(1, minutes[index] / farEnough)
     // Between two that are far enough, the shorter drive.
-    const near = 0.35 + 0.65 * Math.min(1, minutes[index] / farEnough)
-    // Except the wonders. Monte Albán is 15 minutes from Oaxaca, and nobody should miss it.
-    const isWonder = DAY_OUT.has(site.category) && !site.id.startsWith('t') && site.fame >= WONDER
-    const trip = (isWonder ? Math.max(0.95, near) : near) - (0.15 * minutes[index]) / limit
+    const trip = atHome + (1 - atHome) * far - (0.15 * minutes[index]) / limit
     const sky = skyAt(index)
     // The same place always gets the same nudge, so the list does not shuffle under the user.
     const nudge = ((index * 2654435761) % 1000) / 1000
