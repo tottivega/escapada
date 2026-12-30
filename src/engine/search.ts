@@ -1,4 +1,4 @@
-import type { Graph, TollTable } from './graph.ts'
+import type { Graph, Tolls } from './graph.ts'
 
 /**
  * Answers "where can I get with this much time and this much money?".
@@ -48,7 +48,7 @@ class Pool {
   meters: Uint32Array
   toll: Float32Array
   parent: Int32Array
-  entry: Uint16Array
+  ticket: Uint16Array
   /** Next label in the same queue bucket. */
   next: Int32Array
 
@@ -59,7 +59,7 @@ class Pool {
     this.meters = new Uint32Array(capacity)
     this.toll = new Float32Array(capacity)
     this.parent = new Int32Array(capacity)
-    this.entry = new Uint16Array(capacity)
+    this.ticket = new Uint16Array(capacity)
     this.next = new Int32Array(capacity)
   }
 
@@ -75,24 +75,24 @@ class Pool {
     this.meters = bigger(this.meters)
     this.toll = bigger(this.toll)
     this.parent = bigger(this.parent)
-    this.entry = bigger(this.entry)
+    this.ticket = bigger(this.ticket)
     this.next = bigger(this.next)
   }
 }
 
 export function search(
   graph: Graph,
-  tolls: TollTable,
+  tolls: Tolls,
   origins: { node: number; time: number; meters: number }[],
   { maxTime, maxMoney, fuelPerMeter, minSaving }: SearchOptions,
 ): Labels {
-  const { firstArc, arcHead, arcTime, arcMeters, arcToll, nodePlaza } = graph
+  const { firstArc, arcHead, arcTime, arcMeters, arcTicket, arcPlaza } = graph
 
-  // Cheapest arrival so far at each node, for drivers who are not inside a closed toll road.
+  // Cheapest arrival so far at each node, for drivers without a toll ticket.
   const cheapest = new Float64Array(graph.nodeCount).fill(Infinity)
-  // Drivers inside a closed toll road owe a price that depends on where they entered, so arrivals
-  // are only comparable when they share the entry plaza. Few nodes need this, hence a map.
-  const cheapestInside = new Map<number, number>()
+  // What a driver with a ticket still owes depends on where it was issued, so those arrivals are
+  // only comparable when they hold the same one. Few nodes need this, hence a map.
+  const cheapestWithTicket = new Map<number, number>()
 
   const pool = new Pool(1 << 20)
   // Dial's queue: one bucket per tenth of a second, each a linked list of labels.
@@ -101,9 +101,9 @@ export function search(
   let settledIds = new Int32Array(1 << 20)
   let settledCount = 0
 
-  const isWorthKeeping = (node: number, entry: number, money: number) => {
-    if (entry === 0) return money < cheapest[node] - minSaving
-    const known = cheapestInside.get(node * 65536 + entry)
+  const isWorthKeeping = (node: number, ticket: number, money: number) => {
+    if (ticket === 0) return money < cheapest[node] - minSaving
+    const known = cheapestWithTicket.get(node * 65536 + ticket)
     return known === undefined || money < known - minSaving
   }
 
@@ -112,25 +112,21 @@ export function search(
     time: number,
     meters: number,
     toll: number,
-    entry: number,
+    ticket: number,
     parent: number,
   ) => {
     if (time > maxTime) return
-    const plaza = nodePlaza[node]
-    if (plaza !== 0) {
-      const step = tolls.pass(plaza, entry)
-      toll += step.price
-      entry = step.entry
-    }
     const money = toll + meters * fuelPerMeter
-    if (money > maxMoney || !isWorthKeeping(node, entry, money)) return
+    // Ticket holders may still get money back, so they can go over the budget for a while.
+    const limit = ticket === 0 ? maxMoney : maxMoney + tolls.largestRefund
+    if (money > limit || !isWorthKeeping(node, ticket, money)) return
     if (pool.count === pool.capacity) pool.grow()
     const id = pool.count++
     pool.node[id] = node
     pool.time[id] = time
     pool.meters[id] = meters
     pool.toll[id] = toll
-    pool.entry[id] = entry
+    pool.ticket[id] = ticket
     pool.parent[id] = parent
     pool.next[id] = bucket[time]
     bucket[time] = id
@@ -142,14 +138,14 @@ export function search(
     // Arcs take at least one tick, so nothing is added to the bucket being emptied.
     for (let id = bucket[now]; id !== NONE; id = pool.next[id]) {
       const node = pool.node[id]
-      const entry = pool.entry[id]
+      const ticket = pool.ticket[id]
       const toll = pool.toll[id]
       const meters = pool.meters[id]
       const money = toll + meters * fuelPerMeter
       // A cheaper route may have arrived since this one was queued.
-      if (!isWorthKeeping(node, entry, money)) continue
-      if (entry === 0) cheapest[node] = money
-      else cheapestInside.set(node * 65536 + entry, money)
+      if (!isWorthKeeping(node, ticket, money)) continue
+      if (ticket === 0) cheapest[node] = money
+      else cheapestWithTicket.set(node * 65536 + ticket, money)
 
       if (settledCount === settledIds.length) {
         const copy = new Int32Array(settledIds.length * 2)
@@ -160,13 +156,19 @@ export function search(
       settledIds[position] = id
 
       for (let arc = firstArc[node]; arc < firstArc[node + 1]; arc++) {
+        let nextToll = toll
+        let nextTicket = arcTicket[arc] ? ticket : 0
+        const plaza = arcPlaza[arc]
+        if (plaza !== 0) {
+          nextToll += tolls.price(plaza, ticket)
+          nextTicket = tolls.ticketAfter(plaza, ticket)
+        }
         push(
           arcHead[arc],
           now + arcTime[arc],
           meters + arcMeters[arc],
-          toll,
-          // Leaving the toll road ends the trip through it.
-          arcToll[arc] ? entry : 0,
+          nextToll,
+          nextTicket,
           position,
         )
       }
@@ -195,20 +197,22 @@ export function search(
 export const UNREACHED = 0xffffffff
 
 /**
- * Earliest arrival at every node without spending more than `money`. Labels are ordered by time, so
- * the first affordable one per node is the answer: one pass, fast enough to run while the user
- * drags the budget slider. Returns label positions too, to trace the route behind each arrival.
+ * Earliest arrival at every junction without spending more than `money`. Labels are ordered by
+ * time, so the first affordable one per junction is the answer: one pass, fast enough to run while
+ * the user drags the budget slider. Returns label positions too, to trace the route behind each
+ * arrival. `alias` maps search nodes to junctions (see toGraph).
  */
 export function arrivals(
   labels: Labels,
   nodeCount: number,
   money: number,
   fuelPerMeter: number,
+  alias?: Uint32Array,
 ): { time: Uint32Array; label: Int32Array } {
   const time = new Uint32Array(nodeCount).fill(UNREACHED)
   const label = new Int32Array(nodeCount).fill(NONE)
   for (let i = 0; i < labels.count; i++) {
-    const node = labels.node[i]
+    const node = alias ? alias[labels.node[i]] : labels.node[i]
     if (label[node] !== NONE) continue
     if (labels.toll[i] + labels.meters[i] * fuelPerMeter > money) continue
     time[node] = labels.time[i]
@@ -217,9 +221,9 @@ export function arrivals(
   return { time, label }
 }
 
-/** Nodes along the route that ends at `label`, origin first. */
+/** Labels along the route that ends at `label`, origin first. */
 export function trace(labels: Labels, label: number): number[] {
-  const nodes: number[] = []
-  for (let i = label; i !== NONE; i = labels.parent[i]) nodes.push(labels.node[i])
-  return nodes.reverse()
+  const route: number[] = []
+  for (let i = label; i !== NONE; i = labels.parent[i]) route.push(i)
+  return route.reverse()
 }
