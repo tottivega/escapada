@@ -22,5 +22,8 @@ function api(): Plugin {
 export default defineConfig({
   plugins: [react(), api()],
   worker: { format: 'es' },
-  build: { chunkSizeWarningLimit: 1500 },
+  build: {
+    chunkSizeWarningLimit: 1500,
+    rolldownOptions: { input: ['index.html', 'estado.html'] },
+  },
 })

@@ -1,0 +1,31 @@
+name: Visit the public services
+
+on:
+  schedule:
+    # 11:23 in Mexico City, when someone at the office can restart things.
+    - cron: '23 17 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: status
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node monitor/check.ts
+      - name: Save the record
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/data/status.json
+          git commit -m 'Visit the public services'
+          git pull --rebase
+          git push

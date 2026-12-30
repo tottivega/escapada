@@ -281,7 +281,7 @@ export function App() {
           <p>{t.caveat}</p>
           <p>{t.sources}</p>
           <p>
-            <a href="/estado.html">{t.status}</a> ·{' '}
+            <a href={`${import.meta.env.BASE_URL}estado.html`}>{t.status}</a> ·{' '}
             <a href="https://github.com/tottivega/escapada">{t.code}</a>
           </p>
         </footer>

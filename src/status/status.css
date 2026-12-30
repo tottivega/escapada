@@ -1,0 +1,110 @@
+.status {
+  height: auto;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 14px 14px 40px;
+  overflow: visible;
+}
+
+.status h1 {
+  margin-top: 10px;
+  font-size: clamp(28px, 6vw, 40px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.status .sign p {
+  margin: 12px 0 4px;
+}
+
+.status .sign strong {
+  font-size: 20px;
+}
+
+.services {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.services li {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  gap: 8px 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.services h2 {
+  font-size: 17px;
+}
+
+.services p {
+  margin: 2px 0 0;
+  font-size: 15px;
+}
+
+.services p span,
+.answer small {
+  color: var(--muted);
+}
+
+.star {
+  margin-left: 6px;
+  color: var(--sun);
+}
+
+.answer strong {
+  font-size: 16px;
+}
+
+/* A shape next to each state, so that color is not the only sign. */
+.answer strong::before {
+  content: '●';
+  margin-right: 6px;
+}
+
+.answer strong:not(.up)::before {
+  content: '▲';
+}
+
+.strip {
+  display: flex;
+  gap: 1px;
+  height: 16px;
+  margin: 6px 0 2px;
+}
+
+.strip i {
+  flex: 0 1 10px;
+  align-self: flex-end;
+  height: 45%;
+  border-radius: 1px;
+  background: currentcolor;
+}
+
+.strip i.up {
+  height: 100%;
+}
+
+.up {
+  color: #4cc38a;
+}
+
+.wrong {
+  color: var(--sun);
+}
+
+.refused {
+  color: #ff8f5a;
+}
+
+.silent {
+  color: #ff7b8a;
+}
+
+@media (max-width: 560px) {
+  .services li {
+    grid-template-columns: 1fr;
+  }
+}
