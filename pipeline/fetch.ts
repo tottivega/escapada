@@ -5,11 +5,14 @@
  * between requests, nothing is ever downloaded twice, and it stops at the first refusal instead of
  * insisting. Delete a file to refresh it.
  */
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { createWriteStream, existsSync, mkdirSync, renameSync } from 'node:fs'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream } from 'node:stream/web'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
 import { WIKIDATA } from './wikidata.ts'
 
 const RAW = new URL('../data/raw/', import.meta.url)
@@ -49,4 +52,17 @@ for (const [name, url] of files) {
   renameSync(partial, target)
   console.log(name)
   await sleep(PAUSE_MS)
+}
+
+const roads = new URL('rnc2026.gpkg', RAW)
+if (!existsSync(roads)) {
+  console.log('Unpacking 2.9 GB of roads')
+  const partial = new URL('rnc2026.gpkg.partial', RAW)
+  const zip = fileURLToPath(new URL('rnc2026.zip', RAW))
+  const unzip = spawn('unzip', ['-p', zip, '*.gpkg'], { stdio: ['ignore', 'pipe', 'inherit'] })
+  const finished = once(unzip, 'exit')
+  await pipeline(unzip.stdout, createWriteStream(partial))
+  const [code] = await finished
+  if (code !== 0) throw new Error(`unzip ended with code ${code}`)
+  renameSync(partial, roads)
 }

@@ -24,7 +24,7 @@ import { driveTime, loadRoads } from './network.ts'
 import { loadAttachments } from './routable.ts'
 
 const OUT = new URL('../public/data/', import.meta.url)
-/** Bends that move the line less than this many hundred-thousandths of a degree (1 m) are cut. */
+/** Bends that move the line less than this are cut. In hundred-thousandths of a degree, so 60 m. */
 const TOLERANCE = 60
 
 const roads = loadRoads()
@@ -142,6 +142,14 @@ const pinned = new Set<number>()
 for (const spot of [...extras.towns, ...extras.sites]) pinned.add(spot.node)
 const bans = extras.bans.filter((b) => used[b.from] && used[b.to])
 for (const b of bans) pinned.add(b.node)
+// Where a turn is forbidden, drivers go on to the next corner and turn back. Joining that corner into
+// a longer link would send them all the way to its end.
+const banNodes = new Set(bans.map((b) => b.node))
+for (const l of links as Link[]) {
+  if (l.flags & ONE_WAY) continue
+  if (banNodes.has(l.a)) pinned.add(l.b)
+  if (banNodes.has(l.b)) pinned.add(l.a)
+}
 
 const reverse = (l: Link): Link => {
   const line: number[] = []
