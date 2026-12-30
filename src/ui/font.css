@@ -1,0 +1,8 @@
+/* The package would also load Cyrillic, Vietnamese and more, because the map draws with every file. */
+@font-face {
+  font-family: 'Overpass Variable';
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2')
+    format('woff2-variations');
+}

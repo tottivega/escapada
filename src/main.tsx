@@ -1,4 +1,4 @@
-import '@fontsource-variable/overpass'
+import './ui/font.css'
 import { createRoot } from 'react-dom/client'
 import { App } from './ui/App.tsx'
 import './ui/styles.css'
