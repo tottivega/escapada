@@ -7,7 +7,7 @@ import {
   type GeoJSONSource,
 } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import 'maplibre-gl/dist/maplibre-gl.css'
+import './map.css'
 import type { Site, Town } from '../data/load.ts'
 import { CATEGORIES, type Category } from '../data/places.ts'
 import type { Roads, RoadTimes } from '../engine/protocol.ts'

@@ -1,0 +1,142 @@
+import { expect, test as base, type Page } from '@playwright/test'
+
+/**
+ * Fails on any error in the page, and never bothers a public service. Every test gets its own browser,
+ * because without a graphics card the frames of the last page keep the next one waiting.
+ */
+const test = base.extend<{ page: Page }>({
+  page: async ({ playwright, launchOptions, contextOptions, baseURL, locale, viewport }, use) => {
+    const browser = await playwright.chromium.launch(launchOptions)
+    const page = await browser.newPage({ ...contextOptions, baseURL, locale, viewport })
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.route('**/upload.wikimedia.org/**', (route) => route.abort())
+    await page.route('**/api/weather', (route) => route.fulfill({ json: { towns: forecast() } }))
+    await use(page)
+    await browser.close()
+    expect(errors).toEqual([])
+  },
+})
+
+const isoDay = (ahead: number) => {
+  const day = new Date(Date.now() + ahead * 86_400_000)
+  return [day.getFullYear(), day.getMonth() + 1, day.getDate()]
+    .map((n) => String(n).padStart(2, '0'))
+    .join('-')
+}
+const clear = (ahead: number, max: number) => ({
+  date: isoDay(ahead),
+  min: 9,
+  max,
+  rain: 0,
+  gust: 5,
+  sky: 'Despejado',
+})
+/** Mexico City misses tomorrow, and Cuernavaca does not. */
+const forecast = () => [
+  { lat: 19.4, lon: -99.1, days: [clear(0, 20), clear(2, 22)] },
+  { lat: 18.9, lon: -99.2, days: [clear(0, 30), clear(1, 31), clear(2, 32)] },
+]
+
+const places = (page: Page) => page.locator('.places li')
+const found = async (page: Page) =>
+  Number((await page.locator('.summary h2').innerText()).replace(/\D/g, ''))
+const push = async (page: Page, slider: string, key: string, times: number) => {
+  await page.getByRole('slider', { name: slider }).focus()
+  for (let i = 0; i < times; i++) await page.keyboard.press(key)
+}
+
+test('more hours and more money reach more places', async ({ page }) => {
+  await page.goto('/?horas=2&pesos=600')
+  await expect(places(page).first()).toBeVisible()
+  const start = await found(page)
+  await push(page, 'Horas', 'ArrowRight', 2)
+  await expect.poll(() => found(page)).toBeGreaterThan(start)
+  const longer = await found(page)
+  await push(page, 'Presupuesto', 'ArrowRight', 5)
+  await expect.poll(() => found(page)).toBeGreaterThan(longer)
+  await expect(page).toHaveURL(/horas=2.5&pesos=850/)
+})
+
+test('a place costs the same in the list and on its page, and back closes it', async ({ page }) => {
+  await page.goto('/?horas=3&pesos=1200')
+  const row = places(page).nth(3)
+  await expect(row).toBeVisible()
+  const [name] = (await row.locator('.name').innerText()).split('\n')
+  const [time, pesos] = (await row.locator('.time').innerText()).split('\n')
+  await row.getByRole('button').click()
+  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible()
+  const way = page.locator('.ways button[aria-pressed=true]')
+  await expect(way).toContainText(time)
+  await expect(way).toContainText(pesos)
+  await expect(page.locator('.receipt .total')).toContainText(pesos)
+  await expect(page).toHaveURL(/lugar=/)
+  await page.goBack()
+  await expect(places(page).first()).toBeVisible()
+  await expect(page).not.toHaveURL(/lugar=/)
+})
+
+test('two people only see what both can reach', async ({ page }) => {
+  await page.goto('/?desde=090150001&horas=4&pesos=2500')
+  await expect(places(page).first()).toBeVisible()
+  const alone = await found(page)
+  await page.goto('/?desde=090150001&con=140390001&horas=4&pesos=2500')
+  await expect(places(page).first()).toBeVisible()
+  const together = await found(page)
+  expect(together).toBeGreaterThan(0)
+  expect(together).toBeLessThan(alone)
+  await places(page).first().getByRole('button').click()
+  await expect(page.locator('.ways')).toHaveCount(2)
+})
+
+test('weather goes by date, not by position', async ({ page }) => {
+  await page.goto('/?horas=2&pesos=1000')
+  await expect(places(page).first()).toBeVisible()
+  await page.locator('.days button').nth(1).click()
+  const skies = await page.locator('.places .name small').allInnerTexts()
+  expect(skies.length).toBeGreaterThan(0)
+  for (const sky of skies) expect(sky).toContain('31°')
+})
+
+/** Roads within reach are the only yellow and orange thing on the map. */
+async function litPixels(page: Page) {
+  const picture = (
+    await page.screenshot({ clip: { x: 420, y: 0, width: 780, height: 760 } })
+  ).toString('base64')
+  return page.evaluate(async (base64) => {
+    const answer = await fetch(`data:image/png;base64,${base64}`)
+    const bitmap = await createImageBitmap(await answer.blob())
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const context = canvas.getContext('2d', { willReadFrequently: true })!
+    context.drawImage(bitmap, 0, 0)
+    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height)
+    let lit = 0
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 2] < 130) lit++
+    return lit
+  }, picture)
+}
+
+test('the map comes back after losing the graphics card', async ({ page }) => {
+  await page.goto('/?horas=3&pesos=1200')
+  await expect(places(page).first()).toBeVisible()
+  await page.waitForTimeout(3000)
+  await expect.poll(() => litPixels(page)).toBeGreaterThan(10_000)
+  await page.locator('.map canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const card = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
+    card.loseContext()
+    setTimeout(() => card.restoreContext(), 500)
+  })
+  // The page keeps working in the meantime.
+  await push(page, 'Horas', 'ArrowRight', 1)
+  await page.waitForTimeout(1000)
+  await expect.poll(() => litPixels(page)).toBeGreaterThan(10_000)
+})
+
+test('the status page says who answered', async ({ page }) => {
+  await page.goto('/estado.html')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    '¿Funcionan los servicios públicos?',
+  )
+  await expect(page.getByText('Pronóstico por municipio')).toBeVisible()
+  await expect(page.getByText('Sistema de Información Cultural')).toBeVisible()
+})

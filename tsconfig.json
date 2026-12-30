@@ -16,5 +16,5 @@
     "noEmit": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "monitor", "pipeline", "tests", "api", "*.config.ts"]
+  "include": ["src", "monitor", "pipeline", "tests", "api", "e2e", "*.config.ts"]
 }

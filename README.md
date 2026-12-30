@@ -64,8 +64,10 @@ The data for the browser is in the repository. To build it again from the origin
 npm run data
 ```
 
-That downloads 1.2 GB, wants 8 GB of memory, and takes about an hour. `npm run check` runs the types,
-the tests and the formatter, and `npm run data:check` measures accuracy.
+That downloads 1.2 GB, wants 8 GB of memory, and takes about an hour.
+
+`npm run check` runs the types, the tests and the formatter. `npm run e2e` drives the built site in a
+real browser, and `npm run data:check` measures accuracy.
 
 Built with TypeScript, React, Vite and MapLibre GL. The routing engine and the road renderer are
 written from scratch.
