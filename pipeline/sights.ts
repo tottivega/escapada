@@ -114,11 +114,11 @@ export function samePlace(a: string, b: string): boolean {
 const CORRECTIONS: Record<string, string> = {
   'Chichén ltzá': 'Chichén Itzá',
   'El Tajin': 'El Tajín',
-  'Sian Kan': "Sian Ka'an",
 }
 
 /** Some places have no name, and some say in their name that they are closed. */
-export const isOpen = (name: string) => !/^N\/D$|\bcerrad[oa]\b|remodelaci[oó]n/i.test(name)
+export const isOpen = (name: string) =>
+  !/^(N\/D|parque|casa museo|museo)$|\bcerrad[oa]\b|remodelaci[oó]n|pr[oó]xima/i.test(name.trim())
 
 /** Names come with the category in front ("Zona Arqueológica de Tula") and some in lowercase. */
 export function tidyName(name: string): string {
@@ -130,7 +130,35 @@ export function tidyName(name: string): string {
     .replace(/^(zona arqueológica( de)?|área natural protegida) /i, '')
     .replace(/\s+/g, ' ')
     .trim()
-  return CORRECTIONS[short] ?? short.charAt(0).toUpperCase() + short.slice(1)
+  if (CORRECTIONS[short]) return CORRECTIONS[short]
+  // LAS LADRILLERAS
+  if (/^[^a-z]{8,}$/.test(short) && short.includes(' ')) return titleCase(short)
+  return short.charAt(0).toUpperCase() + short.slice(1)
+}
+
+const titleCase = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/(^| )(?!(de|del|la|las|los|el|y|en) )\p{L}/gu, (start) => start.toUpperCase())
+    .replace(/^./, (first) => first.toUpperCase())
+
+/** INEGI files hotels, statues and museums under nature when they are close to it. */
+export const isBuilding = (name: string) =>
+  /^(?!mirador).*\b(hotel|museo|estatua|torre|monumento a)\b/i.test(name)
+
+/** Descriptions in Wikidata are for telling things apart, and most say little to a traveler. */
+export function usefulWords(text: string | undefined, language: 'es' | 'en'): string | undefined {
+  const words = text?.trim().replace(/^\.|\.$/g, '')
+  if (!words || words.split(/\s+/).length < 5) return undefined
+  if (
+    /^(localidad|cabecera|despoblado|barrio|colonia|human settlement|town in|abandoned)\b/i.test(
+      words,
+    )
+  )
+    return undefined
+  // Some are in the other language.
+  const other = language === 'en' ? /\b(del|de la|ciudad|altura)\b/i : /\b(the|mexicain|of)\b/i
+  return other.test(words) ? undefined : words
 }
 
 /** Booth names come with codes for the people who run them: "Huitzo (79)", "Cuitláhuac A2". */

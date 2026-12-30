@@ -23,8 +23,9 @@ import { KINDS } from './kinds.ts'
 import { loadColumns } from './columns.ts'
 import { driveTime, loadRoads } from './network.ts'
 import { loadAttachments } from './routable.ts'
-import { tidyAuthor, tidyBooth } from './sights.ts'
+import { tidyAuthor, tidyBooth, usefulWords } from './sights.ts'
 import { HERITAGE_CITIES, MAGIC_TOWNS } from './towns.ts'
+import { CITIES, CITY_WORDS, DESCRIPTIONS } from './edits.ts'
 import { findTicketRoads } from './tickets.ts'
 
 const OUT = new URL('../public/data/', import.meta.url)
@@ -368,6 +369,9 @@ console.log({
   sites: `${sites.length}/${extras.sites.length}`,
 })
 
+/** Puts well-known towns before the villages that share their name. */
+const KNOWN_TOWN = 25_000
+
 /** Adds what the search box needs: municipality, state, and people for ranking. */
 function nameTowns(list: typeof towns) {
   const municipalities = new Map<string, { name: string; people: number }>()
@@ -383,15 +387,22 @@ function nameTowns(list: typeof towns) {
         const isSeat = t.key.endsWith('0001')
         let name = t.name
         // Official names are long: "Heroica Puebla de Zaragoza" is Puebla to everyone.
-        if (isSeat && place && name !== place.name && name.includes(place.name)) name = place.name
+        // But Ciudad Victoria is never just Victoria, except around Monterrey, where it is.
+        const isCity = name.startsWith('Ciudad ') && !t.key.startsWith('19')
+        if (isSeat && place && !isCity && name !== place.name && name.includes(place.name))
+          name = place.name
+        if (t.key === '080370001') name = 'Ciudad Juárez'
         if (t.key === '090150001') name = 'Ciudad de México'
         // Mexico City's seats are boroughs of one city, which the first of them stands for.
         const people =
-          !isSeat || (t.key.startsWith('09') && t.key !== '090150001')
-            ? 0
-            : t.key === '090150001'
-              ? 9_209_944
-              : (place?.people ?? 0)
+          // INEGI has no numbers for small towns, and some of them everybody knows.
+          !isSeat && (t.key in CITIES || t.key in MAGIC_TOWNS)
+            ? KNOWN_TOWN
+            : !isSeat || (t.key.startsWith('09') && t.key !== '090150001')
+              ? 0
+              : t.key === '090150001'
+                ? 9_209_944
+                : place?.people || 0
         return [
           t.key,
           name,
@@ -415,10 +426,15 @@ function shortState(name: string): string {
 
 /** Why a town is worth the trip. Wikidata only says that it is the seat of its municipality. */
 function titleOf(key: string): [es: string, en: string] | null {
+  if (key in DESCRIPTIONS) return DESCRIPTIONS[key]
   const town = key.startsWith('t') ? key.slice(1) : ''
   const state = stateNames[town.slice(0, 2)]
   if (town in HERITAGE_CITIES)
     return [`Ciudad Patrimonio de la Humanidad, en ${state}`, `World Heritage city in ${state}`]
+  if (town in CITIES) {
+    const [es, en] = CITY_WORDS[CITIES[town][1]]!
+    return [`${es} ${state}`, `${en} ${state}`]
+  }
   if (town in MAGIC_TOWNS) return [`Pueblo mágico, en ${state}`, `Magic town in ${state}`]
   return null
 }
@@ -431,7 +447,7 @@ function tellStories() {
       const title = titleOf(key)
       if (!story) return title ? [[key, [null, ...title, '']]] : []
       const { photo, article } = story
-      const [es, en] = title ?? [story.es, story.en]
+      const [es, en] = title ?? [usefulWords(story.es, 'es'), usefulWords(story.en, 'en')]
       const isPhoto = /\.(jpe?g|png)$/i.test(photo) && !/^logo\b/i.test(photo)
       const credit = isPhoto ? credits[photo] : null
       // Commons files each photo under the start of its name's MD5.

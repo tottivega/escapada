@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { preferredLanguage, type Language } from '../i18n.ts'
+import { preferredLanguage, rememberLanguage, type Language } from '../i18n.ts'
 import type { History, Visit } from '../../monitor/history.ts'
 import { SERVICES } from '../../monitor/services.ts'
 
@@ -19,8 +19,7 @@ const es = {
     refused: 'Rechaza',
     silent: 'No responde',
   },
-  record: (up: number, days: number) =>
-    days === 1 ? '1 día de registro' : `${up} de ${days} días bien`,
+  record: (up: number, days: number) => `${up} de ${days} días bien`,
   none: 'Todavía no hay visitas. La primera será hoy.',
   failed: 'No se pudo cargar el registro.',
   caveat:
@@ -35,7 +34,7 @@ const en: typeof es = {
   last: (day) => `Last visit: ${day}`,
   used: 'Escapada uses it',
   states: { up: 'Works', wrong: 'Sends something else', refused: 'Refuses', silent: 'No answer' },
-  record: (up, days) => (days === 1 ? '1 day on record' : `Fine on ${up} of ${days} days`),
+  record: (up, days) => `Fine on ${up} of ${days} days`,
   none: 'No visits yet. The first one is today.',
   failed: 'The record could not load.',
   caveat:
@@ -57,7 +56,7 @@ export function Status() {
   useEffect(() => {
     document.documentElement.lang = language
     document.title = `${t.title} · Escapada`
-    localStorage.setItem('language', language)
+    rememberLanguage(language)
   }, [language, t])
 
   const readable = (day: string) =>
@@ -117,18 +116,22 @@ export function Status() {
               {latest && (
                 <div className="answer">
                   <strong className={latest.state}>{t.states[latest.state]}</strong>
-                  <div className="strip" aria-hidden="true">
-                    {known.map(([day, visit]) => (
-                      <i
-                        key={day}
-                        className={visit!.state}
-                        title={`${readable(day)}: ${t.states[visit!.state]}`}
-                      />
-                    ))}
-                  </div>
-                  <small>
-                    {t.record(known.filter(([, v]) => v!.state === 'up').length, known.length)}
-                  </small>
+                  {known.length > 1 && (
+                    <>
+                      <div className="strip" aria-hidden="true">
+                        {known.map(([day, visit]) => (
+                          <i
+                            key={day}
+                            className={visit!.state}
+                            title={`${readable(day)}: ${t.states[visit!.state]}`}
+                          />
+                        ))}
+                      </div>
+                      <small>
+                        {t.record(known.filter(([, v]) => v!.state === 'up').length, known.length)}
+                      </small>
+                    </>
+                  )}
                 </div>
               )}
             </li>

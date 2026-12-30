@@ -73,7 +73,21 @@ export function loadLand() {
   }
   /** Not in the sea, so it is in a lake or a river. */
   const isInland = (lon: number, lat: number) => landAt(lon, lat) === MAINLAND
-  return { needsBoat, isInland }
+  /** Within half a kilometer of the sea. Beyond the outlines there are also other countries. */
+  const isCoast = (lon: number, lat: number) => {
+    const abroad =
+      (lon > -113.2 && lon < -106 && lat > 31.2) ||
+      (lon >= -106 && lon < -97.3 && lat > 25.7) ||
+      (lon <= -113.2 && lat > 32.4 && lon > -117) ||
+      (lon > -92.3 && lon < -88.5 && lat < 17.9)
+    if (abroad) return false
+    for (let i = 0; i < 16; i++) {
+      const [x, y] = [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8)]
+      if (landAt(lon + x * 0.005, lat + y * 0.005) === SEA) return true
+    }
+    return false
+  }
+  return { needsBoat, isInland, isCoast }
 }
 
 export const isIsland = (name: string) => /^(islas?|archipi[eé]lago|cayos?|arrecifes?) /i.test(name)

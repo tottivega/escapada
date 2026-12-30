@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'node:fs'
 import type { Category } from '../src/data/places.ts'
+import { NAMES, NOT_PLACES, NOT_THEIR_STORY, WORTH_ADDING } from './edits.ts'
 import { similarName } from './sights.ts'
 
 export interface Story {
@@ -72,10 +73,17 @@ const WORTH: [category: Category, fame: number, types: string[]][] = [
 
 /** Closed volcano, sealed cave, lakes that dried up, and a hill of antennas. */
 const NOT_A_TRIP =
-  /^(Popocat|Isla Tiburón|Cueva de los cristales|Lago de (Texcoco|Chalco)$|Laguna de Mayr|Cerro del Chiquihuite|Campo volc)/
+  /^(Popocat|Volcán de Colima$|Isla Tiburón|Cueva de los cristales|Lago de (Texcoco|Chalco)$|Laguna de Mayr|Cerro del Chiquihuite|Campo volc)/
 
 /** An article a museum can be about. Site museums are named after ruins that have their own. */
 const HOUSES = /museo|museum|palacio|castillo|casa|convento|colegio|acuario|galer|faro/i
+
+/** Things that take the name of the place they are next to. */
+const NAMESAKE =
+  /metro\b|metrob[uú]s|estadio|stadium|batalla|battle|neighbou?r|barrio|colonia de|despoblado|abandoned town|centro comercial|\bmall\b/i
+
+/** Nevado de Colima and Volcán de Colima are two volcanoes, and one is closed. */
+const isSnowy = (name = '') => /nevado/i.test(name)
 
 /** How far apart two maps may put the same place, in km. Big things have vague centers. */
 const REACH: Record<Category, number> = {
@@ -139,7 +147,11 @@ export function findStories(sites: Known[]): {
       if (site.category === 'museum' && !HOUSES.test(place.names.join() + place.story.article))
         continue
       const likeness = Math.max(0, ...place.names.map((name) => similarName(name, site.name)))
-      if (!likeness) continue
+      if (!likeness || NOT_THEIR_STORY.has(site.key ?? '')) continue
+      const { es, en, article } = place.story
+      if (!town && NAMESAKE.test(`${es} ${en}`)) continue
+      if (site.category === 'nature' && isSnowy(site.name) !== isSnowy(article ?? place.names[0]))
+        continue
       // Some islands are also a town, like Holbox.
       if (settlement && !town && !(site.category === 'beach' && likeness === 1)) continue
       // Between equally good names, the famous one.
@@ -160,21 +172,29 @@ export function findStories(sites: Known[]): {
 
   const missing = places.flatMap((place) => {
     const { article, fame } = place.story
-    if (told.has(place.id) || !article || NOT_A_TRIP.test(article)) return []
+    const key = place.id.toLowerCase()
+    if (told.has(place.id) || !article || NOT_A_TRIP.test(article) || NOT_PLACES.has(key)) return []
     const worth = WORTH.find(
       ([, enough, types]) => fame >= enough && place.types.some((t) => types.includes(t)),
     )
-    if (!worth) return []
-    const [category] = worth
+    const category = WORTH_ADDING[place.id] ?? worth?.[0]
+    if (!category) return []
     // Temples inside a known site, or the same lake under two names.
     const close = category === 'ruins' ? 2 : 0.3
     const isClose = (s: Known) =>
       s.category === category && !s.key?.startsWith('t') && kilometers(s, place) < close
     if (sites.some(isClose)) return []
-    const short = article.replace(/ \(.*\)$/, '').replace(/^Zona arqueológica de /, '')
-    // Not the town of the same name, which is 1,000 km away.
-    const name = place.id === 'Q848571' ? 'Islas Todos Santos' : short
-    return [{ id: place.id, name, category, lon: place.lon, lat: place.lat, story: place.story }]
+    const name = article.replace(/ \(.*\)$/, '').replace(/^Zona arqueológica de /, '')
+    return [
+      {
+        id: place.id,
+        name: NAMES[key] ?? name,
+        category,
+        lon: place.lon,
+        lat: place.lat,
+        story: place.story,
+      },
+    ]
   })
   return { stories, missing }
 }

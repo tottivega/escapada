@@ -7,7 +7,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { CACHE } from './columns.ts'
 import { readGeometry } from './gpkg.ts'
 import { loadRoads } from './network.ts'
-import { categorize, isOpen, sameName, samePlace, tidyName } from './sights.ts'
+import { findBackDoors } from './backdoors.ts'
+import * as edits from './edits.ts'
+import { categorize, isBuilding, isOpen, sameName, samePlace, tidyName } from './sights.ts'
 import { findStories, type Story } from './stories.ts'
 import { isIsland, loadLand } from './land.ts'
 import { HERITAGE_CITIES, MAGIC_TOWNS } from './towns.ts'
@@ -57,6 +59,10 @@ export interface Attachments {
   towns: Town[]
   sites: Site[]
 }
+
+/** What is on the coast but is not a beach. */
+const FRESH =
+  /laguna|lago|cenote|presa|cascada|manantial|ojo de|alberca|acu[aá]tico|estero|\br[ií]o\b|parque|club|hotel/i
 
 if (import.meta.main) {
   const db = new DatabaseSync(new URL('../data/raw/rnc2026.gpkg', import.meta.url).pathname, {
@@ -131,7 +137,7 @@ if (import.meta.main) {
     }))
     .filter((b) => b.from >= 0 && b.to >= 0)
 
-  const { needsBoat, isInland } = loadLand()
+  const { needsBoat, isInland, isCoast } = loadLand()
   /** Where the drive to a place ends, and what is left after that. */
   const arrive = (name: string, road: number, lon: number, lat: number) => {
     const { shape, shapeStart } = roads
@@ -183,16 +189,24 @@ if (import.meta.main) {
     all(`select s.ID_PI id, s.NOMBRE name, s.CLASE class, s.SUBCLASE sub, s.geom, t.ID_RED road
          from sitio_de_interes s join tred_sitio_de_interes t using (ID_PI)`).flatMap((s) => {
       const category = categorize(s.class, s.sub, s.name)
-      return category && isOpen(s.name) ? { ...s, name: tidyName(s.name), category } : []
+      if (!category || !isOpen(s.name) || (category === 'nature' && isBuilding(s.name))) return []
+      return { ...s, name: tidyName(s.name), category }
     }),
   ).map((s: any) => ({
     ...pick(s),
-    name: s.name,
-    category: s.category,
+    // Bathing places on the coast are beaches, whatever the list calls them.
+    ...(s.sub === 'Balneario' && !FRESH.test(s.name) && isCoast(s.lon, s.lat)
+      ? { name: s.name.replace(/^Balneario /, 'Playa '), category: 'beach' }
+      : { name: s.name, category: s.category }),
     key: `i${s.id}`,
     beyond: s.beyond,
     boat: s.boat,
   }))
+
+  for (const { key, ...place } of edits.MISSING) {
+    const road = nearestRoad(place.lon, place.lat)
+    sights.push({ ...place, id: 0, key, ...arrive(place.name, road, place.lon, place.lat) })
+  }
 
   const localities = new Map(towns.map((t) => [t.key, t]))
   // The boat to Yaxchilán leaves from a town farther away than the closest road.
@@ -238,6 +252,9 @@ if (import.meta.main) {
   const sites = [
     ...destinations(MAGIC_TOWNS, 'town'),
     ...destinations(HERITAGE_CITIES, 'history'),
+    ...Object.entries(edits.CITIES).flatMap(([key, [name, category]]) =>
+      destinations({ [key]: name }, category),
+    ),
     ...official,
     ...sights.filter(
       (s) =>
@@ -249,6 +266,12 @@ if (import.meta.main) {
         ),
     ),
   ]
+    .filter((s) => !edits.NOT_PLACES.has(s.key))
+    .map((s) => ({
+      ...s,
+      name: edits.NAMES[s.key] ?? s.name,
+      category: edits.CATEGORIES[s.key] ?? s.category,
+    }))
   // INEGI repeats some places, once per entrance.
   const unique = sites.filter(
     (s, i) =>
@@ -258,8 +281,23 @@ if (import.meta.main) {
   )
   const { stories, missing } = findStories(unique)
   unique.forEach((site, i) => (site.story = stories[i]))
-  for (const place of missing) {
-    const road = nearestRoad(place.lon, place.lat, reach(place))
+  for (const found of missing) {
+    // The ministry knows best where its ruins are.
+    const ruin = unique.find(
+      (s) =>
+        s.key.startsWith('z') &&
+        !s.story &&
+        found.category === 'ruins' &&
+        Math.hypot((s.lon - found.lon) * 105, (s.lat - found.lat) * 111) < 20 &&
+        samePlace(s.name, found.name),
+    )
+    if (ruin) {
+      ruin.story = found.story
+      continue
+    }
+    const [lon, lat] = edits.ENTRANCES[found.id.toLowerCase()] ?? [found.lon, found.lat]
+    const place = { ...found, lon, lat }
+    const road = nearestRoad(lon, lat, reach(place))
     if (road < 0) continue
     unique.push({
       ...place,
@@ -268,9 +306,13 @@ if (import.meta.main) {
       ...arrive(place.name, road, place.lon, place.lat),
     })
   }
-  for (const site of unique)
-    if (site.category === 'beach' && isIsland(site.name) && isInland(site.lon, site.lat))
+  for (const site of unique) {
+    site.category = edits.CATEGORIES[site.key] ?? site.category
+    const crossing = edits.BY_BOAT[site.key]
+    if (crossing) Object.assign(site, { boat: true, beyond: crossing * 1000 })
+    if (site.category === 'beach' && /^isla/i.test(site.name) && isInland(site.lon, site.lat))
       site.category = 'water'
+  }
   console.log(`${stories.filter(Boolean).length} stories, ${missing.length} famous places missing`)
 
   // The same volcano comes from INEGI, from its national park and from Wikidata, kilometers apart,
@@ -286,7 +328,7 @@ if (import.meta.main) {
         (o) =>
           fame(o) > fame(s) &&
           o.category === s.category &&
-          near(o, s, /^Reserva/.test(s.name) ? 60 : wide(s) ? 15 : 1) &&
+          near(o, s, /^Reserva/.test(s.name) ? 60 : wide(s) ? 20 : 1) &&
           samePlace(o.name, s.name),
       ),
   )
@@ -320,6 +362,11 @@ if (import.meta.main) {
     }
     return -1
   }
+
+  // No street opens onto the lanes of a toll road right after the booth.
+  const doors = findBackDoors(roads, plazas)
+  bans.push(...doors)
+  console.log(`${doors.length} ways around a booth closed`)
 
   const result: Attachments = { plazas, tariffs, bans, towns, sites: places }
   writeFileSync(new URL('attachments.json', CACHE), JSON.stringify(result))

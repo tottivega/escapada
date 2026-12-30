@@ -133,6 +133,8 @@ export function App() {
     }
   }, [linked])
 
+  const switchLanguage = () => setLanguage(language === 'es' ? 'en' : 'es')
+
   /** Closes the place, taking back the step that opened it. */
   const close = () => {
     setChosen(null)
@@ -214,9 +216,14 @@ export function App() {
     [forecastFor, forecast, day],
   )
 
+  /** Minutes to each place, without the towns where people already are. */
+  const trips = useMemo(() => {
+    const home = new Set(origins.map((town) => `t${town.key}`))
+    return minutes?.map((time, i) => (home.has(places!.sites[i].id) ? Infinity : time)) ?? null
+  }, [places, minutes, origins])
   const order = useMemo(
-    () => (places && minutes ? suggest(places.sites, minutes, hours * 60, skyAt) : []),
-    [places, minutes, hours, skyAt],
+    () => (places && trips ? suggest(places.sites, trips, hours * 60, skyAt) : []),
+    [places, trips, hours, skyAt],
   )
   const shown = useMemo(
     () => (kinds.size ? order.filter((i) => kinds.has(places!.sites[i].category)) : order),
@@ -225,10 +232,10 @@ export function App() {
 
   // The best places win the space on the map. Redrawing them can wait until the slider stops.
   useEffect(() => {
-    if (!minutes) return
-    const timer = setTimeout(() => map.current?.setSites(minutes, order), 120)
+    if (!trips) return
+    const timer = setTimeout(() => map.current?.setSites(trips, order), 120)
     return () => clearTimeout(timer)
-  }, [minutes, order])
+  }, [trips, order])
 
   const padding = useCallback((): Padding => {
     const box = panel.current!.getBoundingClientRect()
@@ -314,7 +321,7 @@ export function App() {
         <section className="sign">
           <header>
             <h1>Escapada</h1>
-            <button className="plain" onClick={() => setLanguage(language === 'es' ? 'en' : 'es')}>
+            <button className="plain" onClick={switchLanguage}>
               {language === 'es' ? 'English' : 'Español'}
             </button>
           </header>
@@ -368,6 +375,7 @@ export function App() {
                   Array.isArray(forecast) && forecastFor ? forecast[forecastFor[chosen]] : undefined
                 }
                 onBack={close}
+                onLanguage={switchLanguage}
               />
             )}
             <Results

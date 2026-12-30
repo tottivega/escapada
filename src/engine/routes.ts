@@ -29,9 +29,11 @@ export function waysTo(
     cheapest = cost
     options.push({ label: i, cost, minutes: labels.time[i] / TICKS_PER_MINUTE })
   }
-  return worthShowing(options, budget / 2).map((way) =>
-    describe(world, trip.labels, way.label, fuelPerMeter),
-  )
+  return worthShowing(options, budget / 2).map((way) => ({
+    fastest: way === options[0],
+    cheapest: way === options.at(-1),
+    ...describe(world, trip.labels, way.label, fuelPerMeter),
+  }))
 }
 
 function describe(
@@ -39,7 +41,7 @@ function describe(
   labels: Labels,
   label: number,
   fuelPerMeter: number,
-): RouteOption {
+): Omit<RouteOption, 'fastest' | 'cheapest'> {
   const route = trace(labels, label)
   const path: [number, number][] = []
   const plazas: RouteOption['plazas'] = []

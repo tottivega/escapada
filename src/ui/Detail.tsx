@@ -19,6 +19,7 @@ interface Props {
   budget: number
   forecast?: TownForecast
   onBack(): void
+  onLanguage(): void
 }
 
 export function Detail(p: Props) {
@@ -35,9 +36,14 @@ export function Detail(p: Props) {
 
   return (
     <section className="detail">
-      <button className="back" onClick={p.onBack}>
-        ← {t.back}
-      </button>
+      <header>
+        <button className="back" onClick={p.onBack}>
+          ← {t.back}
+        </button>
+        <button className="plain" onClick={p.onLanguage}>
+          {p.language === 'es' ? 'English' : 'Español'}
+        </button>
+      </header>
       <h2 ref={title} tabIndex={-1}>
         <Pictogram kind={site.category} />
         {site.name}
@@ -63,7 +69,7 @@ export function Detail(p: Props) {
         <Trip
           key={i}
           t={t}
-          title={meeting ? t.waysFrom(origins[i].name) : t.ways}
+          title={t.waysFrom(origins[i].name)}
           ways={ways}
           picked={p.picked[i]}
           onPick={(way) => p.onPick(i, way)}
@@ -159,8 +165,8 @@ function Trip({ t, title, ways, picked, onPick, budget, folded }: TripProps) {
   const dearest = Math.max(...ways.map(roundTrip))
   const label = (i: number) => {
     if (ways.length === 1) return t.only
-    if (i === 0) return t.fastest
-    if (i === ways.length - 1) return t.cheapest
+    if (i === 0) return ways[0].fastest ? t.fastest : t.nearlyFastest
+    if (ways[i].cheapest) return t.cheapest
     return ways[i].plazas.length ? t.between : t.noTolls
   }
   return (

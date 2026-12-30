@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   categorize,
+  isBuilding,
   isOpen,
   sameName,
   samePlace,
@@ -8,6 +9,7 @@ import {
   tidyAuthor,
   tidyBooth,
   tidyName,
+  usefulWords,
 } from '../pipeline/sights.ts'
 import { compactForecast } from '../api/weather.ts'
 import { niceness, type DayForecast } from '../src/data/forecast.ts'
@@ -73,6 +75,20 @@ describe('names', () => {
     expect(tidyName('Hotel Balneario La Cascada, S.A. de C.V.')).toBe('Hotel Balneario La Cascada')
     expect(isOpen('Museo del Valle de Xico (cerrado temporalmente)')).toBe(false)
     expect(isOpen('N/D')).toBe(false)
+  })
+  it('keeps only descriptions that tell something', () => {
+    expect(usefulWords('localidad del municipio de Tonalá, en Chiapas', 'es')).toBeUndefined()
+    expect(usefulWords('museo en Mérida', 'es')).toBeUndefined()
+    expect(usefulWords('human settlement in Oaxaca, Mexico, near Mitla', 'en')).toBeUndefined()
+    expect(usefulWords('one of the great pyramids of the Maya', 'es')).toBeUndefined()
+    expect(usefulWords('Iglesia barroca del siglo XVIII en Taxco.', 'es')).toBe(
+      'Iglesia barroca del siglo XVIII en Taxco',
+    )
+  })
+  it('tells a hotel from the mountain it is on', () => {
+    expect(isBuilding('Hotel Amatlán')).toBe(true)
+    expect(isBuilding('Mirador Torre del Caballero')).toBe(false)
+    expect(isBuilding('Volcán Paricutín')).toBe(false)
   })
   it('finds beaches among the football fields', () => {
     expect(categorize('Lugar de Esparcimiento', '', 'Playa Balandra')).toBe('beach')
@@ -169,6 +185,11 @@ describe('suggestions', () => {
     const sites = [site('town', 30), site('town', 30, { lat: 21 })]
     expect(suggest(sites, new Float32Array([340, 100]), 360, sunny)[0]).toBe(1)
   })
+  it('never hides a wonder of the world for being close', () => {
+    const sites = [site('ruins', 60), site('ruins', 20), site('museum', 60)]
+    const order = suggest(sites, new Float32Array([12, 80, 12]), 300, sunny)
+    expect(order).toEqual([0, 1, 2])
+  })
   it('does not fill the list with one spot', () => {
     const sites = [site('ruins', 60), site('water', 30), site('water', 5, { lat: 21 })]
     expect(suggest(sites, new Float32Array(3).fill(90), 120, sunny)).toEqual([0, 2, 1])
@@ -195,6 +216,7 @@ describe('towns', () => {
     expect(findTowns(towns, 'leon').map((t) => t.name)).toEqual(['León', 'Nuevo León'])
     expect(findTowns(towns, 'yuca')[0].name).toBe('Mérida')
     expect(findTowns(towns, 'zzz')).toEqual([])
+    expect(findTowns(towns, 'leon guanajuato zzz')).toEqual([])
   })
   it('finds the nearest one', () => {
     expect(nearestTown(towns, -89, 20.5).name).toBe('Mérida')

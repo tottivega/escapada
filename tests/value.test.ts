@@ -14,6 +14,10 @@ it('offers the fastest, the recommended and the cheapest', () => {
   expect(shown(ways([60, 900], [90, 500], [93, 400], [180, 100]), 600)).toEqual([0, 2, 3])
 })
 
+it('does not offer a much slower road to save a few coins', () => {
+  expect(shown(ways([95, 336], [110, 238], [145, 230]), 600)).toEqual([0, 1])
+})
+
 it('has something to show when nothing is affordable', () => {
   expect(shown(ways([60, 900], [90, 500]), 100)).toEqual([0, 1])
   expect(shown([], 100)).toEqual([])

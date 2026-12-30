@@ -24,7 +24,8 @@ And when two people live in different cities, it finds where to meet halfway:
   build step drives between all 4,913 towns to learn which roads matter, and packs those.
 - **It knows how Mexican tolls work.** Flat prices, tickets that depend on where you got on, and
   refunds for leaving early, at 1,110 toll plazas. In the
-  [check against INEGI's list](docs/accuracy.md), no direct drive gets the price wrong.
+  [check against INEGI's list](docs/accuracy.md), 94% of the prices come out to the cent, and
+  the page explains the rest.
 - **The sliders do not wait.** The hours slider is one number in a shader, and the budget slider is
   one pass over routes already found.
 - **It knows where the road ends.** Islands say that the rest is by boat, and that the boat is not in

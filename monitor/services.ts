@@ -21,7 +21,7 @@ export const SERVICES: Service[] = [
     agency: 'INEGI',
     what: [
       'Límites y población de estados y municipios',
-      'Borders and people of every municipality',
+      'Boundaries and population of every municipality',
     ],
     url: 'https://gaia.inegi.org.mx/wscatgeo/v2/mgee/09',
     expect: /cvegeo/,

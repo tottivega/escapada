@@ -159,21 +159,48 @@ const fold = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 
+/** What people type instead of the official words. */
+const SHORT: Record<string, string> = {
+  cd: 'ciudad',
+  sta: 'santa',
+  sto: 'santo',
+  sn: 'san',
+  gpe: 'guadalupe',
+  jalapa: 'xalapa',
+  nl: 'nuevo leon',
+  bc: 'baja california',
+  bcs: 'baja california sur',
+  slp: 'san luis potosi',
+  qroo: 'quintana roo',
+  edomex: 'estado de mexico',
+}
+const CAPITAL = /^(cdmx|d\.?f\.?|mexico d\.?f\.?|mexico city|distrito federal)$/
+
+/** Every way to read what was typed: as it is, and with the short words spelled out. */
+function readings(typed: string): string[][] {
+  const query = fold(typed.trim())
+  if (CAPITAL.test(query)) return [['ciudad', 'de', 'mexico']]
+  const words = query.split(/[\s,.]+/).filter(Boolean)
+  return [words, words.flatMap((word) => (SHORT[word] ?? word).split(' '))]
+}
+
 /** Towns that match what was typed: bigger ones first, then those that start with it. */
 export function findTowns(towns: Town[], typed: string, limit = 8): Town[] {
-  const query = fold(typed.trim())
-  if (!query) return [...towns].sort((a, b) => b.people - a.people).slice(0, limit)
+  if (!typed.trim()) return [...towns].sort((a, b) => b.people - a.people).slice(0, limit)
+  const queries = readings(typed)
   return towns
     .map((town) => {
       const name = fold(town.name)
-      const place = fold(`${town.name}, ${town.municipality} ${town.state}`)
-      const score = name.startsWith(query)
-        ? 3
-        : name.split(' ').some((w) => w.startsWith(query))
-          ? 2
-          : place.includes(query)
-            ? 1
-            : 0
+      const inName = name.split(/[\s,()-]+/)
+      const around = fold(`${town.municipality} ${town.state}`).split(' ')
+      const scoreOf = (words: string[]) => {
+        if (name.startsWith(words.join(' '))) return 3
+        const starts = (list: string[]) => (word: string) => list.some((w) => w.startsWith(word))
+        // Every word has to be somewhere: "monterrey nuevo leon", "guadalajara jalisco".
+        if (!words.every(starts([...inName, ...around]))) return 0
+        return words.every(starts(inName)) ? 2 : starts(inName)(words[0]) ? 1.5 : 1
+      }
+      const score = Math.max(...queries.map(scoreOf))
       return { town, score: score && score + Math.log10(town.people + 10) / 4 }
     })
     .filter((t) => t.score > 0)

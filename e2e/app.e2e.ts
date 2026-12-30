@@ -171,6 +171,21 @@ test('without a graphics card there is no map, but the list works, also from the
   await expect(row).toBeFocused()
 })
 
+test('the language changes on a place without leaving it, and home is not a trip', async ({
+  page,
+}) => {
+  await page.goto(`/?desde=310500001&horas=3&pesos=1500`)
+  await expect(places(page).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Historia' }).click()
+  await expect(places(page).filter({ hasText: /^Mérida/ })).toHaveCount(0)
+  await places(page).first().getByRole('button').click()
+  await expect(page.getByText('Cómo llegar desde Mérida')).toBeVisible()
+  const name = await page.getByRole('heading', { level: 2 }).innerText()
+  await page.getByRole('button', { name: 'English' }).click()
+  await expect(page.getByText('Getting there from Mérida')).toBeVisible()
+  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible()
+})
+
 test('an island says that the rest is by boat', async ({ page }) => {
   await page.goto(`/?desde=${LA_PAZ}&horas=3&pesos=2500`)
   const island = places(page).filter({ hasText: 'más la lancha' }).first()

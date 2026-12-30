@@ -19,7 +19,12 @@ const DRAW: Record<Category, number> = {
  * about every one of them in a dozen languages.
  */
 const renown = (site: Site) =>
-  Math.min(1, Math.log1p(site.category === 'town' ? site.fame / 2 : site.fame) / Math.log(61))
+  Math.min(1, Math.log1p(site.id.startsWith('t') ? site.fame / 2 : site.fame) / Math.log(61))
+
+/** This many languages have an article about the places that people cross the world for. */
+const WONDER = 45
+/** A famous museum is part of a city. These are a trip of their own. */
+const DAY_OUT = new Set<Category>(['ruins', 'nature', 'water', 'beach'])
 
 /** Forecast town closest to each site, or -1 if there is none within about 50 km. */
 export function matchForecast(sites: Site[], towns: TownForecast[]): Int32Array {
@@ -57,8 +62,10 @@ export function suggest(
   sites.forEach((site, index) => {
     if (minutes[index] > limit) return
     // Between two that are far enough, the shorter drive.
-    const trip =
-      0.35 + 0.65 * Math.min(1, minutes[index] / farEnough) - (0.06 * minutes[index]) / limit
+    const near = 0.35 + 0.65 * Math.min(1, minutes[index] / farEnough)
+    // Except the wonders. Monte Albán is 15 minutes from Oaxaca, and nobody should miss it.
+    const isWonder = DAY_OUT.has(site.category) && !site.id.startsWith('t') && site.fame >= WONDER
+    const trip = (isWonder ? Math.max(0.95, near) : near) - (0.06 * minutes[index]) / limit
     const sky = skyAt(index)
     // The same place always gets the same nudge, so the list does not shuffle under the user.
     const nudge = ((index * 2654435761) % 1000) / 1000

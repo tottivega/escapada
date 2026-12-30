@@ -4,6 +4,9 @@ import type { Labels } from './search.ts'
 /** Nobody pays more to arrive less than this much earlier. In minutes. */
 export const HARDLY_LATER = 5
 
+/** Pesos, one way. Nobody takes a slower road to save less. */
+const REAL_MONEY = 20
+
 export interface Way {
   label: number
   minutes: number
@@ -57,7 +60,7 @@ export function worthShowing(ways: Way[], budget: number): Way[] {
     const last = shown[shown.length - 1]
     const saves = ways[last].cost - ways[i].cost
     const waits = ways[i].minutes - ways[last].minutes
-    if (i === recommended || (i === cheapest && saves >= 5)) {
+    if (i === recommended || (i === cheapest && saves >= REAL_MONEY)) {
       if (waits < HARDLY_LATER && last !== recommended) shown.pop()
       shown.push(i)
     } else if (waits >= HARDLY_LATER && saves >= Math.max(40, ways[last].cost * 0.15)) {

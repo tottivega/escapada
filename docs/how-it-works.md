@@ -41,6 +41,12 @@ is forgotten when the driver leaves the toll road, and handed in for a refund. A
 valid ticket pays for the longest distance, as in real life. Without those last two rules, the search
 finds that it can drive in circles collecting refunds, or skip a toll by leaving for one block.
 
+It also found shortcuts that exist only on paper. North of Mexico City, INEGI draws a village street
+that opens straight onto the lanes of the toll road, a few hundred meters after the booth of
+Tepotzotlán, probably a crossing drawn as a junction. Going through the village saved the toll and
+cost three minutes, so the map recommended it. [`backdoors.ts`](../pipeline/backdoors.ts) looks around every booth for minor
+streets like that one, and forbids the turn.
+
 "The toll road" is harder to tell than it sounds, because INEGI forgot to mark a few stretches in the
 middle of some. So [`tickets.ts`](../pipeline/tickets.ts) drives from every entrance to every exit
 that lists a price for it, and marks the short gaps it crosses on the way.
