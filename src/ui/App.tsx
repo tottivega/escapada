@@ -52,6 +52,8 @@ export function App() {
   const map = useRef<RoadMap | null>(null)
   const engine = useRef<Engine | null>(null)
   const frameNow = useRef(true)
+  /** The node whose routes were asked for last. */
+  const asked = useRef(-1)
 
   // Load everything once. The map appears as soon as names are in, and roads follow.
   useEffect(() => {
@@ -68,7 +70,10 @@ export function App() {
         setCosts(answer.places.pesos)
         setSpeed({ labels: answer.labels, took: answer.took })
       },
-      onRoutes: (_node, found) => setOptions(found),
+      onRoutes: (node, found) => {
+        // The answer may be about a place that was closed in the meantime.
+        if (node === asked.current) setOptions(found)
+      },
       onFailed: setFailure,
     })
     engine.current = client
@@ -201,7 +206,8 @@ export function App() {
   // Ask again when anything that changes the routes changes.
   useEffect(() => {
     if (chosen === null || !places || !minutes) return
-    engine.current?.routesTo(places.sites[chosen].node, latestBudget.current)
+    asked.current = places.sites[chosen].node
+    engine.current?.routesTo(asked.current, latestBudget.current)
   }, [chosen, places, minutes])
 
   useEffect(() => {
@@ -235,7 +241,6 @@ export function App() {
 
   return (
     <main className={chosen === null ? undefined : 'place'}>
-      <div className="map" ref={container} />
       <div className="panel" ref={panel}>
         <section className="sign">
           <header>
@@ -333,6 +338,7 @@ export function App() {
           </p>
         </footer>
       </div>
+      <div className="map" ref={container} />
     </main>
   )
 }

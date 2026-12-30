@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { TownForecast } from '../data/forecast.ts'
 import { sicPage, type Site, type Story, type Town } from '../data/load.ts'
-import type { RouteOption } from '../engine/protocol.ts'
+import { MAX_BUDGET, MAX_HOURS, type RouteOption } from '../engine/protocol.ts'
 import { duration, number, pesos, type Language, type Text } from '../i18n.ts'
 import { Pictogram } from './icons.tsx'
 import { dayName } from './Results.tsx'
@@ -66,6 +66,8 @@ export function Detail(p: Props) {
           </figcaption>
         </figure>
       )}
+
+      {options?.length === 0 && <p className="muted">{t.tooFar(MAX_HOURS, pesos(MAX_BUDGET))}</p>}
 
       {options && options.length > 0 && (
         <>

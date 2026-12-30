@@ -21,6 +21,8 @@ const es = {
   more: 'Ver más',
   back: 'Volver a la lista',
   ways: 'Cómo llegar',
+  tooFar: (hours: number, budget: string) =>
+    `Fuera de alcance: queda a más de ${hours} horas o cuesta más de ${budget}, ida y vuelta.`,
   fastest: 'La más rápida',
   cheapest: 'La más barata',
   between: 'Intermedia',
@@ -97,6 +99,8 @@ const en: typeof es = {
   more: 'Show more',
   back: 'Back to the list',
   ways: 'Ways to get there',
+  tooFar: (hours: number, budget: string) =>
+    `Out of reach: more than ${hours} hours away, or more than ${budget} there and back.`,
   fastest: 'Fastest',
   cheapest: 'Cheapest',
   between: 'In between',
