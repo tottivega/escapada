@@ -5,7 +5,11 @@ import { expect, test as base, type Page } from '@playwright/test'
  * because without a graphics card the frames of the last page keep the next one waiting.
  */
 const test = base.extend<{ page: Page }>({
-  page: async ({ playwright, launchOptions, contextOptions, baseURL, locale, viewport }, use) => {
+  page: async (
+    { playwright, launchOptions, contextOptions, baseURL, locale, viewport },
+    use,
+    info,
+  ) => {
     const browser = await playwright.chromium.launch(launchOptions)
     const page = await browser.newPage({ ...contextOptions, baseURL, locale, viewport })
     const errors: string[] = []
@@ -13,6 +17,8 @@ const test = base.extend<{ page: Page }>({
     await page.route('**/upload.wikimedia.org/**', (route) => route.abort())
     await page.route('**/api/weather', (route) => route.fulfill({ json: { towns: forecast() } }))
     await use(page)
+    if (info.status !== info.expectedStatus)
+      await page.screenshot({ path: info.outputPath('page.png'), timeout: 60_000 }).catch(() => {})
     await browser.close()
     expect(errors).toEqual([])
   },
