@@ -5,7 +5,7 @@ export default defineConfig({
   testMatch: '*.e2e.ts',
   // Every page draws half a country without a graphics card, so one at a time.
   workers: 1,
-  timeout: 180_000,
+  timeout: 300_000,
   expect: { timeout: 60_000 },
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',

@@ -136,10 +136,16 @@ async function litPixels(page: Page) {
   }, picture)
 }
 
+/** Each picture makes the browser draw a frame, which takes seconds on a slow machine. */
+const expectLitRoads = (page: Page) =>
+  expect
+    .poll(() => litPixels(page), { intervals: [1000, 5000], timeout: 150_000 })
+    .toBeGreaterThan(500)
+
 test('the map comes back after losing the graphics card', async ({ page }) => {
   await page.goto(`/?desde=${LA_PAZ}&horas=3&pesos=2500`)
   await expect(places(page).first()).toBeVisible()
-  await expect.poll(() => litPixels(page)).toBeGreaterThan(500)
+  await expectLitRoads(page)
   await page.locator('.map canvas').evaluate((canvas: HTMLCanvasElement) => {
     const card = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
     card.loseContext()
@@ -148,7 +154,7 @@ test('the map comes back after losing the graphics card', async ({ page }) => {
   // The page keeps working in the meantime.
   await push(page, 'Horas', 'ArrowRight', 1)
   await page.waitForTimeout(1000)
-  await expect.poll(() => litPixels(page)).toBeGreaterThan(500)
+  await expectLitRoads(page)
 })
 
 test('without a graphics card there is no map, but the list works, also from the keyboard', async ({
@@ -192,7 +198,7 @@ test('the list does not wait for a slow map, which can still arrive later', asyn
   await expect(page.getByText('El mapa está tardando')).toBeVisible()
   letGo()
   await expect(page.getByText('El mapa está tardando')).toBeHidden()
-  await expect.poll(() => litPixels(page)).toBeGreaterThan(500)
+  await expectLitRoads(page)
 })
 
 test('on a phone, scrolling the list of towns does not pick one', async ({ page }) => {
