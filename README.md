@@ -11,7 +11,7 @@ Then it suggests where to go: ruins, beaches, _pueblos mágicos_ (small towns th
 promotes for their charm), hot springs and museums, the famous ones first, wherever the weather is
 good that day.
 
-![The place page for a ruin: the fastest, cheapest and toll-free ways to get there, with the bill](docs/media/place.webp)
+![The place page for Teotihuacán: four ways to get there, from the fastest to the cheapest, and the bill](docs/media/place.webp)
 
 ## How it works
 
@@ -82,11 +82,11 @@ not endorse it. Museums and ruins: Secretaría de Cultura, Sistema de Informaci�
 Servicio Meteorológico Nacional. Photos belong to their authors on Wikimedia Commons, credited on
 the page of each place.
 
-The pictures on this page show photos of [Xochicalco](https://commons.wikimedia.org/wiki/File:Mexico_xochicalco_pyramids.JPG) by Maxtreiber (public domain),
+The pictures on this page show photos of
 [Teotihuacán](https://commons.wikimedia.org/wiki/File:ZA77_Teotihuac%C3%A1n_edo_de_mex_Herberto_de_la_rosa.jpg) by Hdlrosa ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)),
 [Acapulco](https://commons.wikimedia.org/wiki/File:Acapulco_Collage_2013.jpg) by Mitrush (montage) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)),
 [Iztaccíhuatl](https://commons.wikimedia.org/wiki/File:Mujerdormida_2018_1544.jpg) by Cvmontuy ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)),
 [Pico de Orizaba](https://commons.wikimedia.org/wiki/File:Pico_de_Orizaba_desde_Hidalgo%2C_Puebla.jpg) by México en Fotos ([CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)) and
-[Orizaba](https://commons.wikimedia.org/wiki/File:Panoramic_view_of_Orizaba%2C_Veracruz_03.jpg) by Isaacvp ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)).
+[Taxco](https://commons.wikimedia.org/wiki/File:Santa_Prisca_en_medio_de_Taxco.JPG) by María Quezada Aranda ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)).
 
 Code under the [MIT license](LICENSE).
