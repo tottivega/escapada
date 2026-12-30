@@ -1,0 +1,61 @@
+/** Messages between the page and the worker that owns the road network. */
+
+/** Drawable road pieces. Straight segments, major roads first. */
+export interface RoadPieces {
+  count: number
+  /** How many, from the start, are worth drawing when the whole country is in view. */
+  majorCount: number
+  /** x0, y0, x1, y1 in web mercator, 0 to 1. */
+  ends: Float32Array
+  /** Drawing width class: 0 minor, 1 major, 2 toll road, 3 ferry. */
+  rank: Uint8Array
+}
+
+export interface PlaceArrivals {
+  /** Minutes to each sight, in the order of sites.json. Infinity when out of budget. */
+  sites: Float32Array
+  /** Minutes to each town. */
+  towns: Float32Array
+}
+
+/** One way to get somewhere. None is both faster and cheaper than another. */
+export interface RouteOption {
+  minutes: number
+  km: number
+  /** Pesos in tolls, one way. */
+  toll: number
+  /** Pesos in fuel, one way. */
+  fuel: number
+  unpavedKm: number
+  ferry: boolean
+  plazas: { name: string; price: number }[]
+  /** lon, lat pairs. */
+  path: [number, number][]
+}
+
+export type Request =
+  | { type: 'load'; base: string; siteNodes: Uint32Array; townNodes: Uint32Array }
+  | { type: 'origin'; node: number; pesosPerKm: number; budget: number }
+  | { type: 'budget'; budget: number }
+  | { type: 'routes'; node: number; budget: number }
+
+export type Response =
+  | { type: 'loaded'; pieces: RoadPieces }
+  | {
+      type: 'arrivals'
+      /** True when the origin changed, not just the budget. */
+      fresh: boolean
+      /** Minutes at both ends of each road piece. */
+      times: Float32Array
+      places: PlaceArrivals
+      /** How long the search took, in milliseconds. */
+      took: number
+      /** Routes compared. */
+      labels: number
+    }
+  | { type: 'routes'; node: number; options: RouteOption[] }
+  | { type: 'failed'; message: string }
+
+export const MAX_HOURS = 8
+/** Pesos, there and back. */
+export const MAX_BUDGET = 5000

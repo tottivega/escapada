@@ -1,0 +1,164 @@
+import type { Category } from './data/places.ts'
+
+export type Language = 'es' | 'en'
+
+const es = {
+  from: 'Desde',
+  oneWay: 'de camino, ida',
+  roundTrip: 'casetas y gasolina, ida y vuelta',
+  hours: 'Horas de camino',
+  budget: 'Presupuesto',
+  search: 'Busca tu ciudad o pueblo',
+  noTown: 'No encontramos ese lugar',
+  nearMe: 'Usar mi ubicación',
+  noLocation: 'No pudimos ubicarte. Escribe tu ciudad.',
+  loading: 'Cargando las carreteras del país',
+  within: (n: string) => `${n} lugares a tu alcance`,
+  nothing: 'Con eso no llegas a ninguno. Dale más horas o más pesos.',
+  day: 'Día',
+  today: 'hoy',
+  tomorrow: 'mañana',
+  more: 'Ver más',
+  back: 'Volver a la lista',
+  ways: 'Cómo llegar',
+  fastest: 'La más rápida',
+  cheapest: 'La más barata',
+  between: 'Intermedia',
+  only: 'La mejor ruta',
+  overBudget: 'se pasa de tu presupuesto',
+  receipt: 'La cuenta',
+  fuel: (km: string) => `Gasolina, ${km} km`,
+  noTolls: 'Sin casetas',
+  oneWayTotal: 'Ida',
+  roundTripTotal: 'Ida y vuelta',
+  refund: 'devolución',
+  unpaved: (km: string) => `Incluye ${km} km de terracería`,
+  ferry: 'Incluye un transbordador. Su boleto no está en la cuenta.',
+  weather: 'Clima',
+  rain: (n: number) => `${n}% lluvia`,
+  sky: (words: string) => words.toLowerCase(),
+  noWeather: 'El Servicio Meteorológico no responde. Los lugares se muestran sin clima.',
+  directions: 'Abrir en Google Maps',
+  ficha: 'Ficha del lugar',
+  share: 'Copiar enlace',
+  copied: 'Enlace copiado',
+  car: 'Mi coche',
+  kmPerLiter: 'km por litro',
+  pricePerLiter: 'pesos por litro',
+  caveat:
+    'Los tiempos son sin tráfico, clima ni paradas, y las casetas pueden haber cambiado. El mapa no sabe qué tramos son peligrosos: pregunta antes de salir.',
+  sources:
+    'Carreteras y casetas: INEGI, Red Nacional de Caminos 2026. Museos y zonas: SIC. Clima: SMN.',
+  status: '¿Funcionan los servicios públicos?',
+  code: 'Código',
+  failed: 'No se pudo cargar el mapa.',
+  retry: 'Reintentar',
+  searchTook: (labels: string, ms: string) => `${labels} rutas comparadas en ${ms} ms`,
+  hourShort: 'h',
+  all: 'Todo',
+  categories: {
+    town: 'Pueblos mágicos',
+    beach: 'Playas',
+    water: 'Agua dulce',
+    nature: 'Naturaleza',
+    ruins: 'Zonas arqueológicas',
+    museum: 'Museos',
+    history: 'Haciendas y templos',
+    family: 'Con niños',
+  } satisfies Record<Category, string>,
+}
+
+/** SMN describes the sky with these words. */
+const SKIES: Record<string, string> = {
+  Despejado: 'clear',
+  'Poco nuboso': 'mostly clear',
+  'Medio nublado': 'partly cloudy',
+  'Cielo nublado': 'cloudy',
+  'Cielo cubierto': 'overcast',
+}
+
+const en: typeof es = {
+  from: 'From',
+  oneWay: 'of driving, one way',
+  roundTrip: 'tolls and gas, there and back',
+  hours: 'Hours of driving',
+  budget: 'Budget',
+  search: 'Search your city or town',
+  noTown: 'We could not find that place',
+  nearMe: 'Use my location',
+  noLocation: 'We could not locate you. Type your city.',
+  loading: 'Loading every road in Mexico',
+  within: (n) => `${n} places within reach`,
+  nothing: 'That does not get you to any. Try more hours or more pesos.',
+  day: 'Day',
+  today: 'today',
+  tomorrow: 'tomorrow',
+  more: 'Show more',
+  back: 'Back to the list',
+  ways: 'Ways to get there',
+  fastest: 'Fastest',
+  cheapest: 'Cheapest',
+  between: 'In between',
+  only: 'Best route',
+  overBudget: 'over your budget',
+  receipt: 'The bill',
+  fuel: (km) => `Gas, ${km} km`,
+  noTolls: 'No tolls',
+  oneWayTotal: 'One way',
+  roundTripTotal: 'There and back',
+  refund: 'refund',
+  unpaved: (km) => `Includes ${km} km of dirt road`,
+  ferry: 'Includes a ferry. Its ticket is not in the bill.',
+  weather: 'Weather',
+  rain: (n) => `${n}% rain`,
+  sky: (words) => SKIES[words] ?? words.toLowerCase(),
+  noWeather: 'The national weather service is not answering. Places are shown without weather.',
+  directions: 'Open in Google Maps',
+  ficha: 'About this place',
+  share: 'Copy link',
+  copied: 'Link copied',
+  car: 'My car',
+  kmPerLiter: 'km per liter',
+  pricePerLiter: 'pesos per liter',
+  caveat:
+    'Times ignore traffic, weather and stops, and tolls may have changed. The map does not know which roads are dangerous: ask before you go.',
+  sources:
+    'Roads and tolls: INEGI, Red Nacional de Caminos 2026. Museums and ruins: SIC. Weather: SMN.',
+  status: 'Are the public services up?',
+  code: 'Code',
+  failed: 'The map could not load.',
+  retry: 'Try again',
+  searchTook: (labels, ms) => `${labels} routes compared in ${ms} ms`,
+  hourShort: 'h',
+  all: 'All',
+  categories: {
+    town: 'Magic towns',
+    beach: 'Beaches',
+    water: 'Lakes and springs',
+    nature: 'Nature',
+    ruins: 'Ruins',
+    museum: 'Museums',
+    history: 'Haciendas and churches',
+    family: 'With kids',
+  },
+}
+
+export const TEXT = { es, en }
+export type Text = typeof es
+
+export function preferredLanguage(): Language {
+  const saved = localStorage.getItem('language')
+  if (saved === 'es' || saved === 'en') return saved
+  return navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en'
+}
+
+export const number = (n: number) => Math.round(n).toLocaleString('es-MX')
+export const pesos = (n: number) => `${n < 0 ? '−' : ''}$${number(Math.abs(n))}`
+
+export function duration(minutes: number): string {
+  const rounded = Math.round(minutes / 5) * 5
+  if (minutes < 60) return `${Math.max(1, Math.round(minutes))} min`
+  const h = Math.floor(rounded / 60)
+  const m = rounded % 60
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`
+}

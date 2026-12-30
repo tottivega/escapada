@@ -1,0 +1,291 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { TownForecast } from '../data/forecast.ts'
+import { loadForecast, loadPlaces, type Site, type Town } from '../data/load.ts'
+import { CATEGORIES, type Category } from '../data/places.ts'
+import { matchForecast, suggest } from '../data/suggest.ts'
+import { Engine } from '../engine/client.ts'
+import { MAX_BUDGET, MAX_HOURS, type RouteOption } from '../engine/protocol.ts'
+import { number, preferredLanguage, TEXT, type Language } from '../i18n.ts'
+import { RoadMap, type Padding } from '../map/map.ts'
+import { Controls } from './Controls.tsx'
+import { Detail } from './Detail.tsx'
+import { Results } from './Results.tsx'
+import { readLink, writeLink } from './link.ts'
+
+interface Places {
+  towns: Town[]
+  sites: Site[]
+}
+
+export function App() {
+  const linked = useMemo(readLink, [])
+  const [language, setLanguage] = useState<Language>(preferredLanguage)
+  const t = TEXT[language]
+
+  const [places, setPlaces] = useState<Places | null>(null)
+  const [ready, setReady] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
+  const [origin, setOrigin] = useState<Town | null>(null)
+  const [hours, setHours] = useState(linked.hours)
+  const [budget, setBudget] = useState(linked.budget)
+  const [car, setCar] = useState(linked.car)
+  const [kinds, setKinds] = useState<ReadonlySet<Category>>(new Set())
+  const [day, setDay] = useState(0)
+  const [forecast, setForecast] = useState<TownForecast[] | 'down' | null>(null)
+  const [minutes, setMinutes] = useState<Float32Array | null>(null)
+  const [speed, setSpeed] = useState<{ labels: number; took: number } | null>(null)
+  const [chosen, setChosen] = useState<number | null>(null)
+  const [options, setOptions] = useState<RouteOption[] | null>(null)
+  const [option, setOption] = useState(0)
+
+  const container = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const map = useRef<RoadMap | null>(null)
+  const engine = useRef<Engine | null>(null)
+  const frameNext = useRef(true)
+
+  // Load everything once. The map appears as soon as names are in, and roads follow.
+  useEffect(() => {
+    let gone = false
+    const start = async () => {
+      const loaded = await loadPlaces()
+      if (gone) return
+      setPlaces(loaded)
+      setOrigin(loaded.towns.find((town) => town.key === linked.town) ?? loaded.towns[0])
+      const roadMap = await RoadMap.create(container.current!, loaded.towns, loaded.sites, {
+        onSite: (index) => setChosen(index),
+        onTown: (index) => setOrigin(loaded.towns[index]),
+      })
+      if (gone) return roadMap.map.remove()
+      map.current = roadMap
+      const client = new Engine({
+        onLoaded: (pieces) => {
+          roadMap.setRoads(pieces)
+          setReady(true)
+        },
+        onArrivals: (answer) => {
+          roadMap.setTimes(answer.times, answer.fresh)
+          setMinutes(answer.places.sites)
+          setSpeed({ labels: answer.labels, took: answer.took })
+        },
+        onRoutes: (_node, found) => {
+          setOptions(found)
+        },
+        onFailed: setFailure,
+      })
+      engine.current = client
+      client.load(
+        Uint32Array.from(loaded.sites, (s) => s.node),
+        Uint32Array.from(loaded.towns, (town) => town.node),
+      )
+      if (linked.site) {
+        const index = loaded.sites.findIndex((s) => s.id === linked.site)
+        if (index >= 0) setChosen(index)
+      }
+    }
+    start().catch((error) => setFailure(String(error)))
+    loadForecast()
+      .then(setForecast)
+      .catch(() => setForecast('down'))
+    return () => {
+      gone = true
+      engine.current?.stop()
+      map.current?.map.remove()
+    }
+  }, [linked])
+
+  const pesosPerKm = car.pesosPerLiter / car.kmPerLiter
+  const latestBudget = useRef(budget)
+  latestBudget.current = budget
+
+  useEffect(() => {
+    if (!ready || !origin) return
+    map.current!.setOrigin(origin)
+    frameNext.current = true
+    engine.current!.setOrigin(origin.node, pesosPerKm, latestBudget.current)
+  }, [ready, origin, pesosPerKm])
+
+  useEffect(() => {
+    if (ready) engine.current!.setBudget(budget)
+  }, [ready, budget])
+
+  useEffect(() => map.current?.setLimit(hours * 60), [ready, hours])
+  useEffect(() => map.current?.setKinds(kinds), [ready, kinds])
+
+  const forecastFor = useMemo(
+    () => (places && Array.isArray(forecast) ? matchForecast(places.sites, forecast) : null),
+    [places, forecast],
+  )
+  const skyAt = useCallback(
+    (site: number) =>
+      forecastFor && Array.isArray(forecast) ? forecast[forecastFor[site]]?.days[day] : undefined,
+    [forecastFor, forecast, day],
+  )
+
+  const order = useMemo(
+    () => (places && minutes ? suggest(places.sites, minutes, hours * 60, skyAt) : []),
+    [places, minutes, hours, skyAt],
+  )
+  const shown = useMemo(
+    () => (kinds.size ? order.filter((i) => kinds.has(places!.sites[i].category)) : order),
+    [order, kinds, places],
+  )
+
+  const orderRef = useRef(order)
+  orderRef.current = order
+  useEffect(() => {
+    if (minutes) map.current?.setSites(minutes, orderRef.current)
+  }, [minutes, forecastFor, day])
+
+  const padding = useCallback((): Padding => {
+    const box = panel.current!.getBoundingClientRect()
+    const sideways = box.width < innerWidth * 0.7
+    return sideways
+      ? { top: 90, right: 90, bottom: 60, left: box.right + 50 }
+      : { top: 40, right: 40, bottom: 48, left: 40 }
+  }, [])
+
+  // Frame the reachable area when the origin changes, not on every slider move.
+  useEffect(() => {
+    if (!places || !origin || !minutes || !frameNext.current || chosen !== null) return
+    frameNext.current = false
+    const reachable = order.map((i) => places.sites[i])
+    map.current?.showReach([origin, ...reachable], padding())
+  }, [places, origin, minutes, order, chosen, padding])
+
+  useEffect(() => {
+    if (!places) return
+    map.current?.choose(chosen === null ? null : places.sites[chosen])
+    setOptions(null)
+  }, [places, chosen, ready])
+
+  // Ask again when anything that changes the routes changes.
+  useEffect(() => {
+    if (chosen === null || !places || !minutes) return
+    engine.current?.routesTo(places.sites[chosen].node, latestBudget.current)
+  }, [chosen, places, minutes])
+
+  useEffect(() => {
+    if (!options) return
+    const affordable = options.findIndex((o) => 2 * (o.toll + o.fuel) <= latestBudget.current)
+    setOption(Math.max(0, affordable))
+  }, [options])
+
+  useEffect(() => {
+    if (chosen !== null && options?.[option])
+      map.current?.showRoute(options[option].path, padding())
+  }, [chosen, options, option, padding])
+
+  useEffect(() => {
+    if (origin)
+      writeLink({
+        town: origin.key,
+        hours,
+        budget,
+        car,
+        site: chosen === null ? undefined : places?.sites[chosen].id,
+      })
+  }, [origin, hours, budget, car, chosen, places])
+
+  useEffect(() => {
+    document.documentElement.lang = language
+    localStorage.setItem('language', language)
+  }, [language])
+
+  const days = Array.isArray(forecast) ? forecast[0].days.map((d) => d.date) : []
+
+  return (
+    <main>
+      <div className="map" ref={container} />
+      <div className="panel" ref={panel}>
+        <section className="sign">
+          <header>
+            <h1>Escapada</h1>
+            <button className="plain" onClick={() => setLanguage(language === 'es' ? 'en' : 'es')}>
+              {language === 'es' ? 'English' : 'Español'}
+            </button>
+          </header>
+          {places && origin && (
+            <Controls
+              t={t}
+              towns={places.towns}
+              origin={origin}
+              onOrigin={(town) => {
+                setChosen(null)
+                setOrigin(town)
+              }}
+              hours={hours}
+              maxHours={MAX_HOURS}
+              onHours={setHours}
+              budget={budget}
+              maxBudget={MAX_BUDGET}
+              onBudget={setBudget}
+              car={car}
+              onCar={setCar}
+            />
+          )}
+        </section>
+
+        {failure ? (
+          <section className="notice" role="alert">
+            <p>{t.failed}</p>
+            <button onClick={() => location.reload()}>{t.retry}</button>
+          </section>
+        ) : !minutes || !places ? (
+          <section className="notice" aria-live="polite">
+            <p>{t.loading}…</p>
+          </section>
+        ) : chosen !== null ? (
+          <Detail
+            t={t}
+            language={language}
+            site={places.sites[chosen]}
+            origin={origin!}
+            options={options}
+            selected={option}
+            onSelect={setOption}
+            budget={budget}
+            forecast={
+              Array.isArray(forecast) && forecastFor ? forecast[forecastFor[chosen]] : undefined
+            }
+            onBack={() => {
+              setChosen(null)
+            }}
+          />
+        ) : (
+          <Results
+            t={t}
+            language={language}
+            sites={places.sites}
+            order={shown}
+            minutes={minutes}
+            kinds={kinds}
+            onKind={(kind) => {
+              const next = new Set(kinds)
+              if (!next.delete(kind)) next.add(kind)
+              setKinds(next)
+            }}
+            onAllKinds={() => setKinds(new Set())}
+            available={CATEGORIES}
+            days={days}
+            day={day}
+            onDay={setDay}
+            weatherDown={forecast === 'down'}
+            skyAt={skyAt}
+            onChoose={setChosen}
+          />
+        )}
+
+        <footer>
+          {speed && <p>{t.searchTook(number(speed.labels), number(Math.max(1, speed.took)))}</p>}
+          <p>{t.caveat}</p>
+          <p>{t.sources}</p>
+          <p>
+            <a href="/estado.html">{t.status}</a> ·{' '}
+            <a href="https://github.com/tottivega/escapada">{t.code}</a>
+          </p>
+        </footer>
+      </div>
+    </main>
+  )
+}

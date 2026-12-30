@@ -1,0 +1,211 @@
+import { useId, useState } from 'react'
+import { findTowns, nearestTown, type Town } from '../data/load.ts'
+import { pesos, type Text } from '../i18n.ts'
+import type { Car } from './link.ts'
+
+interface Props {
+  t: Text
+  towns: Town[]
+  origin: Town
+  onOrigin(town: Town): void
+  hours: number
+  maxHours: number
+  onHours(hours: number): void
+  budget: number
+  maxBudget: number
+  onBudget(budget: number): void
+  car: Car
+  onCar(car: Car): void
+}
+
+export function Controls(p: Props) {
+  const { t } = p
+  return (
+    <>
+      <TownPicker t={t} towns={p.towns} origin={p.origin} onOrigin={p.onOrigin} />
+      <label className="dial">
+        <span>
+          <strong>{hoursText(p.hours)}</strong> {t.oneWay}
+        </span>
+        <input
+          type="range"
+          aria-label={t.hours}
+          aria-valuetext={hoursText(p.hours)}
+          min={0.5}
+          max={p.maxHours}
+          step={0.25}
+          value={p.hours}
+          onChange={(e) => p.onHours(Number(e.target.value))}
+        />
+      </label>
+      <label className="dial">
+        <span>
+          <strong>{pesos(p.budget)}</strong> {t.roundTrip}
+        </span>
+        <input
+          type="range"
+          aria-label={t.budget}
+          aria-valuetext={pesos(p.budget)}
+          min={100}
+          max={p.maxBudget}
+          step={50}
+          value={p.budget}
+          onChange={(e) => p.onBudget(Number(e.target.value))}
+        />
+      </label>
+      <details className="car">
+        <summary>
+          {t.car}: {p.car.kmPerLiter} km/l, {pesos(p.car.pesosPerLiter)}/l
+        </summary>
+        <div>
+          <Amount
+            label={t.kmPerLiter}
+            value={p.car.kmPerLiter}
+            min={3}
+            max={60}
+            onChange={(kmPerLiter) => p.onCar({ ...p.car, kmPerLiter })}
+          />
+          <Amount
+            label={t.pricePerLiter}
+            value={p.car.pesosPerLiter}
+            min={5}
+            max={60}
+            onChange={(pesosPerLiter) => p.onCar({ ...p.car, pesosPerLiter })}
+          />
+        </div>
+      </details>
+    </>
+  )
+}
+
+function hoursText(hours: number) {
+  const whole = Math.floor(hours)
+  const minutes = Math.round((hours - whole) * 60)
+  if (!whole) return `${minutes} min`
+  return minutes ? `${whole} h ${minutes}` : `${whole} h`
+}
+
+function Amount(p: {
+  label: string
+  value: number
+  min: number
+  max: number
+  onChange(value: number): void
+}) {
+  // Typing goes through values that make no sense yet, like an empty box.
+  const [typed, setTyped] = useState(String(p.value))
+  return (
+    <label>
+      <input
+        type="number"
+        inputMode="decimal"
+        min={p.min}
+        max={p.max}
+        step={0.1}
+        value={typed}
+        onChange={(e) => {
+          setTyped(e.target.value)
+          const value = Number(e.target.value)
+          if (value >= p.min && value <= p.max) p.onChange(value)
+        }}
+        onBlur={() => setTyped(String(p.value))}
+      />
+      {p.label}
+    </label>
+  )
+}
+
+function TownPicker({
+  t,
+  towns,
+  origin,
+  onOrigin,
+}: Pick<Props, 't' | 'towns' | 'origin' | 'onOrigin'>) {
+  const id = useId()
+  const [typed, setTyped] = useState<string | null>(null)
+  const [active, setActive] = useState(0)
+  const [problem, setProblem] = useState(false)
+  const open = typed !== null
+  const matches = open ? findTowns(towns, typed) : []
+
+  const pick = (town: Town) => {
+    setTyped(null)
+    setProblem(false)
+    onOrigin(town)
+    ;(document.activeElement as HTMLElement | null)?.blur()
+  }
+
+  return (
+    <div className="town">
+      <label htmlFor={id}>{t.from}</label>
+      <input
+        id={id}
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={`${id}-list`}
+        aria-activedescendant={open && matches[active] ? `${id}-${active}` : undefined}
+        aria-autocomplete="list"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={t.search}
+        value={typed ?? origin.name}
+        onFocus={() => {
+          setTyped('')
+          setActive(0)
+        }}
+        onBlur={() => setTyped(null)}
+        onChange={(e) => {
+          setTyped(e.target.value)
+          setActive(0)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') setActive(Math.min(active + 1, matches.length - 1))
+          else if (e.key === 'ArrowUp') setActive(Math.max(active - 1, 0))
+          else if (e.key === 'Enter' && matches[active]) pick(matches[active])
+          else if (e.key === 'Escape') e.currentTarget.blur()
+          else return
+          e.preventDefault()
+        }}
+      />
+      {open && (
+        <ul id={`${id}-list`} role="listbox">
+          {matches.map((town, i) => (
+            <li
+              key={town.key}
+              id={`${id}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              // Before the input loses focus, which would close the list.
+              onPointerDown={(e) => {
+                e.preventDefault()
+                pick(town)
+              }}
+            >
+              {town.name}
+              <small>{[town.municipality, town.state].filter(Boolean).join(', ')}</small>
+            </li>
+          ))}
+          {matches.length === 0 && <li className="none">{t.noTown}</li>}
+          {!typed && 'geolocation' in navigator && (
+            <li
+              className="near"
+              onPointerDown={(e) => {
+                e.preventDefault()
+                navigator.geolocation.getCurrentPosition(
+                  ({ coords }) => pick(nearestTown(towns, coords.longitude, coords.latitude)),
+                  () => {
+                    setTyped(null)
+                    setProblem(true)
+                  },
+                )
+              }}
+            >
+              {t.nearMe}
+            </li>
+          )}
+        </ul>
+      )}
+      {problem && <p role="alert">{t.noLocation}</p>}
+    </div>
+  )
+}

@@ -63,94 +63,39 @@ export function buildAdjacency(
   return { nodeCount, first, head, road }
 }
 
-/** Plain fastest-route search, used to check the simplified graph against the full one. */
-export function fastest(
-  graph: Adjacency,
-  roads: Roads,
+export const UNREACHED = 0xffffffff
+
+/** Plain Dijkstra over arc costs, used to check the simplified network against the full one. */
+export function leastCost(
+  graph: { nodeCount: number; first: Uint32Array; head: Uint32Array; alias: Uint32Array },
+  cost: Uint32Array,
   origin: number,
-  maxTime = 36000 * 12,
+  limit: number,
 ): Uint32Array {
-  const time = new Uint32Array(graph.nodeCount).fill(0xffffffff)
+  const best = new Uint32Array(graph.nodeCount).fill(UNREACHED)
   const buckets: number[][] = []
-  time[origin] = 0
+  best[origin] = 0
   buckets[0] = [origin]
-  for (let now = 0; now < buckets.length && now <= maxTime; now++) {
+  for (let now = 0; now < buckets.length && now <= limit; now++) {
     const bucket = buckets[now]
     if (!bucket) continue
     for (let i = 0; i < bucket.length; i++) {
       const node = bucket[i]
-      if (time[node] !== now) continue
+      if (best[node] !== now) continue
       for (let a = graph.first[node]; a < graph.first[node + 1]; a++) {
-        const row = graph.road[a] >> 1
-        const arrival = now + driveTime(roads.meters[row], roads.speed[row])
+        if (cost[a] === UNREACHED) continue
+        const arrival = now + cost[a]
         const next = graph.head[a]
-        if (arrival < time[next]) {
-          time[next] = arrival
+        if (arrival < best[next]) {
+          best[next] = arrival
           ;(buckets[arrival] ??= []).push(next)
         }
       }
     }
     buckets[now] = undefined as never
   }
-  return time
-}
-
-/** Nodes of the largest set where every node can reach every other (iterative Tarjan). */
-export function largestComponent(graph: Adjacency): Uint8Array {
-  const { nodeCount, first, head } = graph
-  const index = new Int32Array(nodeCount).fill(-1)
-  const low = new Int32Array(nodeCount)
-  const open = new Uint8Array(nodeCount)
-  const component = new Int32Array(nodeCount).fill(-1)
-  const cursor = first.slice(0, nodeCount)
-  const stack: number[] = []
-  const calls: number[] = []
-  let counter = 0
-  let components = 0
-  let best = -1
-  let bestSize = 0
-  for (let start = 0; start < nodeCount; start++) {
-    if (index[start] !== -1 || first[start] === first[start + 1]) continue
-    calls.push(start)
-    while (calls.length) {
-      const v = calls[calls.length - 1]
-      if (index[v] === -1) {
-        index[v] = low[v] = counter++
-        stack.push(v)
-        open[v] = 1
-      }
-      let descended = false
-      while (cursor[v] < first[v + 1]) {
-        const w = head[cursor[v]++]
-        if (index[w] === -1) {
-          calls.push(w)
-          descended = true
-          break
-        }
-        if (open[w] && index[w] < low[v]) low[v] = index[w]
-      }
-      if (descended) continue
-      calls.pop()
-      if (calls.length) {
-        const parent = calls[calls.length - 1]
-        if (low[v] < low[parent]) low[parent] = low[v]
-      }
-      if (low[v] === index[v]) {
-        let size = 0
-        let w: number
-        do {
-          w = stack.pop()!
-          open[w] = 0
-          component[w] = components
-          size++
-        } while (w !== v)
-        if (size > bestSize) {
-          bestSize = size
-          best = components
-        }
-        components++
-      }
-    }
-  }
-  return Uint8Array.from(component, (c) => (c === best ? 1 : 0))
+  // Arriving at a copy of a junction is arriving at the junction.
+  for (let i = 0; i < graph.nodeCount; i++)
+    if (best[i] < best[graph.alias[i]]) best[graph.alias[i]] = best[i]
+  return best
 }

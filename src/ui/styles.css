@@ -1,0 +1,641 @@
+/* The page borrows from Mexico's highway signs: white on green for directions, white on blue for
+   places to visit, and the typeface drawn after highway lettering. */
+:root {
+  color-scheme: dark;
+  --green: #006847;
+  --green-dark: #00523a;
+  --blue: #0b5cab;
+  --night: #0a1213;
+  --land: #132022;
+  --line: #2b4041;
+  --text: #f4f7f5;
+  --muted: #a9bbb8;
+  --sun: #ffc53d;
+  font-family: 'Overpass Variable', 'Highway Gothic', 'Helvetica Neue', Arial, sans-serif;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+}
+
+main {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+.panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(412px, 100%);
+  padding: 14px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  background: linear-gradient(90deg, var(--night) 82%, transparent);
+}
+
+/* The big green sign ----------------------------------------------------------------------- */
+
+.sign {
+  position: relative;
+  padding: 20px 20px 16px;
+  border-radius: 14px;
+  background: var(--green);
+  box-shadow:
+    inset 0 0 0 4px var(--green),
+    inset 0 0 0 7px #fff;
+}
+
+.sign header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.plain {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  text-decoration: underline;
+}
+
+.town {
+  position: relative;
+  margin-top: 8px;
+}
+
+.town label {
+  display: block;
+  font-size: 15px;
+}
+
+.town input {
+  display: block;
+  width: 100%;
+  padding: 0 0 4px;
+  border: 0;
+  border-bottom: 2px solid rgb(255 255 255 / 0.45);
+  border-radius: 0;
+  background: none;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+}
+
+.town input::placeholder {
+  color: rgb(255 255 255 / 0.65);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.town input:focus {
+  outline: none;
+  border-color: var(--sun);
+}
+
+.town ul {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 6px) 0 auto;
+  margin: 0;
+  padding: 6px;
+  border-radius: 10px;
+  background: #fff;
+  color: #10201c;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  list-style: none;
+}
+
+.town li {
+  padding: 9px 10px;
+  border-radius: 6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.town li small {
+  display: block;
+  color: #4f625c;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.town li[aria-selected='true'],
+.town li:not(.none):hover {
+  background: #dcefe6;
+}
+
+.town .none {
+  font-weight: 400;
+  cursor: default;
+}
+
+.town .near {
+  color: var(--green);
+}
+
+.town p {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+
+.dial {
+  display: block;
+  margin-top: 16px;
+  font-size: 15px;
+}
+
+.dial strong {
+  margin-right: 4px;
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+input[type='range'] {
+  display: block;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.35);
+}
+
+input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.35);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  width: 26px;
+  height: 26px;
+  margin-top: -10px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: var(--green-dark);
+  appearance: none;
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: var(--green-dark);
+}
+
+.car {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.car summary {
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.car > div {
+  display: flex;
+  gap: 16px;
+  padding-top: 6px;
+}
+
+.car label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.car input {
+  width: 68px;
+  padding: 6px 8px;
+  border: 2px solid #fff;
+  border-radius: 6px;
+  background: var(--green-dark);
+  font-size: 16px;
+}
+
+/* Places ------------------------------------------------------------------------------------ */
+
+.notice {
+  padding: 28px 6px;
+  font-size: 18px;
+}
+
+.notice button,
+.more,
+.actions > * {
+  padding: 10px 14px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--land);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.kinds button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 11px 4px 6px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--land);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.kinds button:first-child {
+  padding-left: 11px;
+}
+
+.kinds button[aria-pressed='true'] {
+  border-color: #fff;
+  background: var(--blue);
+}
+
+.pictogram {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 5px;
+  background: var(--blue);
+  fill: #fff;
+}
+
+.summary {
+  margin-top: 16px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.days {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.days button {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.days button[aria-pressed='true'] {
+  background: #fff;
+  color: #10201c;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.places {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.places button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  text-align: left;
+}
+
+.places button:hover {
+  background: var(--land);
+}
+
+.places .pictogram {
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+}
+
+.name {
+  flex: 1;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.name small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.time {
+  flex: none;
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* One place --------------------------------------------------------------------------------- */
+
+.detail {
+  margin-top: 14px;
+}
+
+.back {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.detail h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 24px;
+}
+
+.detail h2 .pictogram {
+  width: 40px;
+  height: 40px;
+  padding: 5px;
+  border-radius: 7px;
+}
+
+h3 {
+  margin: 22px 0 8px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ways {
+  display: grid;
+  gap: 6px;
+}
+
+.ways button {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px 14px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--land);
+  overflow: hidden;
+  text-align: left;
+}
+
+.ways button[aria-checked='true'] {
+  border-color: #fff;
+  background: var(--green);
+}
+
+.ways strong {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.ways span,
+.ways small {
+  font-size: 14px;
+}
+
+.ways b {
+  font-variant-numeric: tabular-nums;
+}
+
+.ways i {
+  position: absolute;
+  inset: auto auto 0 0;
+  height: 4px;
+  background: var(--sun);
+}
+
+/* The bill is paper, like the ones from the booth. */
+.receipt {
+  width: 100%;
+  border-collapse: collapse;
+  border-radius: 6px;
+  background: #fff;
+  color: #14211d;
+  font-size: 15px;
+  overflow: hidden;
+}
+
+.receipt td {
+  padding: 5px 14px;
+  vertical-align: baseline;
+}
+
+.receipt td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt tr:first-child td {
+  padding-top: 12px;
+}
+
+.receipt tfoot tr:first-child td {
+  border-top: 2px dashed #a9b8b2;
+  padding-top: 8px;
+}
+
+.receipt .total td {
+  padding-bottom: 12px;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.sky {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  list-style: none;
+}
+
+.sky li {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--land);
+}
+
+.sky span {
+  display: block;
+  color: var(--muted);
+}
+
+.sky strong {
+  font-size: 18px;
+}
+
+.sky small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+footer {
+  margin-top: 24px;
+  padding-bottom: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+footer p {
+  margin: 0 0 8px;
+}
+
+/* Map furniture ----------------------------------------------------------------------------- */
+
+.maplibregl-ctrl-group {
+  background: var(--land) !important;
+}
+
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+
+/* On phones the map sits on top and the panel scrolls below it. */
+@media (max-width: 760px) {
+  main {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+
+  .map {
+    position: sticky;
+    inset: 0 0 auto;
+    flex: none;
+    height: 46vh;
+    height: 46svh;
+  }
+
+  .panel {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+    overflow: visible;
+    background: var(--night);
+  }
+
+  .kinds {
+    flex-wrap: nowrap;
+    margin-inline: -12px;
+    padding: 2px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .kinds button {
+    flex: none;
+  }
+}

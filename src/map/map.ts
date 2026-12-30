@@ -1,0 +1,332 @@
+import {
+  AttributionControl,
+  Map as MapLibre,
+  NavigationControl,
+  setWorkerUrl,
+  type ExpressionSpecification,
+  type GeoJSONSource,
+} from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import type { Site, Town } from '../data/load.ts'
+import { CATEGORIES, type Category } from '../data/places.ts'
+import type { RoadPieces } from '../engine/protocol.ts'
+import { plateImage } from '../ui/icons.tsx'
+import { RoadsLayer } from './roads-layer.ts'
+
+setWorkerUrl(workerUrl)
+
+export interface MapEvents {
+  onSite(index: number): void
+  onTown(index: number): void
+}
+
+const FONT = ['Overpass Variable']
+const MEXICO: [number, number, number, number] = [-117.4, 14.3, -86.5, 32.9]
+
+const points = (features: { at: [number, number]; properties: Record<string, unknown> }[]) => ({
+  type: 'FeatureCollection' as const,
+  features: features.map(({ at, properties }) => ({
+    type: 'Feature' as const,
+    properties,
+    geometry: { type: 'Point' as const, coordinates: at },
+  })),
+})
+
+/** The map, wrapped so that the rest of the page only says what to show. */
+export class RoadMap {
+  readonly map: MapLibre
+  private roads: RoadsLayer | null = null
+  private sites: Site[]
+  private limit = 0
+  private kinds: ReadonlySet<Category> = new Set()
+  private minutes: Float32Array | null = null
+
+  static async create(
+    container: HTMLElement,
+    towns: Town[],
+    sites: Site[],
+    events: MapEvents,
+  ): Promise<RoadMap> {
+    // Labels are drawn with the page's own font, which has to be there first.
+    await document.fonts.load('600 16px "Overpass Variable"')
+    const map = new MapLibre({
+      container,
+      bounds: MEXICO,
+      fitBoundsOptions: { padding: 24 },
+      minZoom: 3.5,
+      maxZoom: 13,
+      maxBounds: [-128, 7, -76, 40],
+      dragRotate: false,
+      pitchWithRotate: false,
+      attributionControl: false,
+      style: {
+        version: 8,
+        sources: {
+          states: { type: 'geojson', data: `${import.meta.env.BASE_URL}data/states.json` },
+        },
+        layers: [
+          { id: 'sea', type: 'background', paint: { 'background-color': '#0a1213' } },
+          { id: 'land', type: 'fill', source: 'states', paint: { 'fill-color': '#132022' } },
+          {
+            id: 'borders',
+            type: 'line',
+            source: 'states',
+            paint: { 'line-color': '#2f4647', 'line-width': 1 },
+          },
+        ],
+      },
+    })
+    map.touchZoomRotate.disableRotation()
+    map.addControl(
+      new AttributionControl({ compact: true, customAttribution: 'INEGI · SIC · SMN' }),
+    )
+    map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
+    await new Promise<void>((resolve) => map.once('load', () => resolve()))
+    const result = new RoadMap(map, sites)
+    await result.addPlaces(towns, events)
+    return result
+  }
+
+  private constructor(map: MapLibre, sites: Site[]) {
+    this.map = map
+    this.sites = sites
+  }
+
+  private async addPlaces(towns: Town[], events: MapEvents) {
+    const { map } = this
+    await Promise.all(
+      CATEGORIES.flatMap((kind) => [
+        plateImage(kind).then((image) => map.addImage(kind, image, { pixelRatio: 2 })),
+        plateImage(kind, true).then((image) =>
+          map.addImage(`${kind}-on`, image, { pixelRatio: 2 }),
+        ),
+      ]),
+    )
+    map.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+    map.addSource('sites', { type: 'geojson', data: points([]) })
+    map.addSource('chosen', { type: 'geojson', data: points([]) })
+    map.addSource('origin', { type: 'geojson', data: points([]) })
+    map.addSource('towns', {
+      type: 'geojson',
+      data: points(
+        towns.flatMap((t, i) =>
+          t.people > 0
+            ? [
+                {
+                  at: [t.lon, t.lat],
+                  properties: {
+                    i,
+                    name: t.name,
+                    people: t.people,
+                    rank: t.people * (t.capital ? 5 : 1),
+                  },
+                },
+              ]
+            : [],
+        ),
+      ),
+    })
+    map.addLayer({
+      id: 'route-case',
+      type: 'line',
+      source: 'route',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#0a1213', 'line-width': 9 },
+    })
+    map.addLayer({
+      id: 'route',
+      type: 'line',
+      source: 'route',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': 4 },
+    })
+    map.addLayer({
+      id: 'sites',
+      type: 'symbol',
+      source: 'sites',
+      layout: {
+        'icon-image': ['get', 'kind'],
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.55, 8, 0.8, 12, 1],
+        'icon-padding': ['interpolate', ['linear'], ['zoom'], 4, 22, 8, 14, 12, 1],
+        'symbol-sort-key': ['get', 'order'],
+      },
+    })
+    // After the pictograms: later layers choose their spot first, and names matter more.
+    map.addLayer({
+      id: 'towns',
+      type: 'symbol',
+      source: 'towns',
+      filter: [
+        '>=',
+        ['get', 'rank'],
+        ['step', ['zoom'], 2500000, 5, 900000, 6, 250000, 7, 60000, 8, 20000, 9.5, 0],
+      ],
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': FONT,
+        'text-size': ['interpolate', ['linear'], ['log10', ['get', 'people']], 4, 11, 6.3, 15],
+        'symbol-sort-key': ['-', ['get', 'rank']],
+        'text-padding': 6,
+        'text-max-width': 8,
+      },
+      paint: {
+        'text-color': '#f4f7f5',
+        'text-halo-color': '#0a1213',
+        'text-halo-width': 1.6,
+      },
+    })
+    map.addLayer({
+      id: 'chosen',
+      type: 'symbol',
+      source: 'chosen',
+      layout: {
+        'icon-image': ['concat', ['get', 'kind'], '-on'],
+        'icon-size': 1.35,
+        'icon-allow-overlap': true,
+        'text-field': ['get', 'name'],
+        'text-font': FONT,
+        'text-size': 15,
+        'text-offset': [0, 1.5],
+        'text-anchor': 'top',
+        'text-allow-overlap': true,
+      },
+      paint: { 'text-color': '#ffffff', 'text-halo-color': '#0a1213', 'text-halo-width': 2 },
+    })
+    map.addLayer({
+      id: 'origin',
+      type: 'circle',
+      source: 'origin',
+      paint: {
+        'circle-radius': 7,
+        'circle-color': '#006847',
+        'circle-stroke-color': '#ffffff',
+        'circle-stroke-width': 3,
+      },
+    })
+    for (const [layer, handler] of [
+      ['sites', events.onSite],
+      ['towns', events.onTown],
+    ] as const) {
+      map.on('click', layer, (e) => {
+        const index = e.features?.[0]?.properties.i
+        if (typeof index !== 'number' || e.defaultPrevented) return
+        e.preventDefault()
+        handler(index)
+      })
+      map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'))
+      map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''))
+    }
+  }
+
+  setRoads(pieces: RoadPieces) {
+    this.roads = new RoadsLayer(pieces)
+    this.roads.setLimit(this.limit)
+    this.map.addLayer(this.roads, 'route-case')
+  }
+
+  setTimes(times: Float32Array, fresh: boolean) {
+    this.roads?.setTimes(times, fresh)
+  }
+
+  setLimit(minutes: number) {
+    this.limit = minutes
+    this.roads?.setLimit(minutes)
+    this.filterSites()
+  }
+
+  setKinds(kinds: ReadonlySet<Category>) {
+    this.kinds = kinds
+    this.filterSites()
+  }
+
+  /** `order` ranks sites so the most interesting ones win when there is no room for all. */
+  setSites(minutes: Float32Array, order: number[]) {
+    this.minutes = minutes
+    const rank = new Map(order.map((site, i) => [site, i]))
+    ;(this.map.getSource('sites') as GeoJSONSource).setData(
+      points(
+        this.sites.flatMap((s, i) =>
+          Number.isFinite(minutes[i])
+            ? [
+                {
+                  at: [s.lon, s.lat],
+                  properties: {
+                    i,
+                    kind: s.category,
+                    minutes: minutes[i],
+                    order: rank.get(i) ?? 1e6,
+                  },
+                },
+              ]
+            : [],
+        ),
+      ),
+    )
+    this.filterSites()
+  }
+
+  private filterSites() {
+    if (!this.minutes || !this.map.getLayer('sites')) return
+    const near: ExpressionSpecification = ['<=', ['get', 'minutes'], this.limit]
+    this.map.setFilter(
+      'sites',
+      this.kinds.size ? ['all', near, ['in', ['get', 'kind'], ['literal', [...this.kinds]]]] : near,
+    )
+  }
+
+  setOrigin(town: Town) {
+    ;(this.map.getSource('origin') as GeoJSONSource).setData(
+      points([{ at: [town.lon, town.lat], properties: {} }]),
+    )
+  }
+
+  /** Frames the area within reach. */
+  showReach(places: { lon: number; lat: number }[], padding: Padding) {
+    if (!places.length) return
+    const lons = places.map((p) => p.lon)
+    const lats = places.map((p) => p.lat)
+    this.map.fitBounds(
+      [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)],
+      { padding, maxZoom: 9, duration: 1200 },
+    )
+  }
+
+  choose(site: Site | null) {
+    ;(this.map.getSource('chosen') as GeoJSONSource).setData(
+      points(
+        site
+          ? [{ at: [site.lon, site.lat], properties: { kind: site.category, name: site.name } }]
+          : [],
+      ),
+    )
+    if (!site) this.showRoute(null)
+  }
+
+  showRoute(path: [number, number][] | null, padding?: Padding) {
+    ;(this.map.getSource('route') as GeoJSONSource).setData({
+      type: 'FeatureCollection',
+      features: path
+        ? [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'LineString', coordinates: path },
+            },
+          ]
+        : [],
+    })
+    if (path && padding)
+      this.showReach(
+        path.map(([lon, lat]) => ({ lon, lat })),
+        padding,
+      )
+  }
+}
+
+export interface Padding {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}

@@ -3,8 +3,11 @@
  *
  * Dropping small roads by class looks sensible and is badly wrong: real routes use short local
  * streets to connect big roads, and without them half the trips out of Oaxaca get 26 minutes
- * longer. So this asks the data instead. It drives from every municipal seat to every town and
- * sight within reach, in three styles, and records each road used along the way.
+ * longer. So this asks the data instead. It drives from every town to every other town and sight
+ * within reach, in four styles, and records each road used along the way.
+ *
+ * Starting only from municipal seats is not enough. Roads that lead to a small town are kept, but
+ * not the ones that lead out of it, and one-way streets make those different.
  */
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
@@ -14,8 +17,8 @@ import { loadRoutable, PESOS_PER_METER } from './routable.ts'
 const NONE = 0xffffffff
 /** Tenths of a second: 10 hours. */
 const REACH = 10 * 36000
-/** Balanced drivers pay a peso to save 20 seconds (180 pesos an hour). */
-const TICKS_PER_PESO = 200
+/** What an hour is worth, in pesos, to drivers who mind both the clock and the money. */
+const VALUE_OF_TIME = [250, 60]
 
 const share = <T extends Uint32Array | Int32Array>(a: T): T => {
   const Type = a.constructor as new (b: SharedArrayBuffer) => T
@@ -40,22 +43,24 @@ if (isMainThread) {
   const arcs = graph.head.length
   const fast = new Uint32Array(arcs)
   const free = new Uint32Array(arcs)
-  const balanced = new Uint32Array(arcs)
+  const weighed = VALUE_OF_TIME.map(() => new Uint32Array(arcs))
   for (let a = 0; a < arcs; a++) {
     const row = graph.road[a] >> 1
     const price = priceOn.get(row)
     fast[a] = time[row]
     free[a] = roads.toll[row] || price !== undefined ? NONE : time[row]
     const pesos = Math.max(0, price ?? 0) + roads.meters[row] * PESOS_PER_METER
-    balanced[a] = time[row] + Math.round(pesos * TICKS_PER_PESO)
+    VALUE_OF_TIME.forEach((value, i) => {
+      weighed[i][a] = time[row] + Math.round(pesos * (36000 / value))
+    })
   }
 
   const targets = Uint32Array.from(
     new Set([...extras.towns, ...extras.sites].map((spot) => spot.node)),
   )
-  const seats = extras.towns.filter((t) => t.key.endsWith('0001')).map((t) => t.node)
-  const limit = Number(process.argv[2] ?? seats.length)
-  const origins = Uint32Array.from(seats.slice(0, limit))
+  const starts = [...new Set(extras.towns.map((t) => t.node))]
+  const limit = Number(process.argv[2] ?? starts.length)
+  const origins = Uint32Array.from(starts.slice(0, limit))
   const used = new Uint8Array(new SharedArrayBuffer(roads.from.length))
   const cursor = new Int32Array(new SharedArrayBuffer(4))
   const shared = {
@@ -63,7 +68,7 @@ if (isMainThread) {
     head: share(graph.head),
     alias: share(graph.alias),
     road: share(graph.road),
-    costs: [share(fast), share(free), share(balanced)],
+    costs: [fast, free, ...weighed].map(share),
     targets,
     origins,
     used,

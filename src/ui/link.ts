@@ -1,0 +1,57 @@
+import { MAX_BUDGET, MAX_HOURS } from '../engine/protocol.ts'
+
+export interface Car {
+  kmPerLiter: number
+  pesosPerLiter: number
+}
+
+/** What a shared link remembers. */
+export interface LinkState {
+  town: string
+  hours: number
+  budget: number
+  car: Car
+  site?: string
+}
+
+const DEFAULTS: LinkState = {
+  town: '090150001',
+  hours: 3,
+  budget: 1200,
+  car: { kmPerLiter: 13, pesosPerLiter: 24 },
+}
+
+export function readLink(): LinkState {
+  const q = new URLSearchParams(location.search)
+  const read = (key: string, fallback: number, min: number, max: number) => {
+    const value = Number(q.get(key))
+    return q.has(key) && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback
+  }
+  return {
+    town: q.get('desde') ?? DEFAULTS.town,
+    hours: read('horas', DEFAULTS.hours, 0.5, MAX_HOURS),
+    budget: read('pesos', DEFAULTS.budget, 100, MAX_BUDGET),
+    car: {
+      kmPerLiter: read('kml', DEFAULTS.car.kmPerLiter, 3, 60),
+      pesosPerLiter: read('litro', DEFAULTS.car.pesosPerLiter, 5, 60),
+    },
+    site: q.get('lugar') ?? undefined,
+  }
+}
+
+let pending = 0
+
+export function writeLink(state: LinkState) {
+  const q = new URLSearchParams({
+    desde: state.town,
+    horas: String(state.hours),
+    pesos: String(state.budget),
+  })
+  if (state.car.kmPerLiter !== DEFAULTS.car.kmPerLiter) q.set('kml', String(state.car.kmPerLiter))
+  if (state.car.pesosPerLiter !== DEFAULTS.car.pesosPerLiter)
+    q.set('litro', String(state.car.pesosPerLiter))
+  if (state.site) q.set('lugar', state.site)
+  // Browsers limit how often the address can change, and sliders change it constantly.
+  clearTimeout(pending)
+  pending = window.setTimeout(() => history.replaceState(null, '', `?${q}`), 250)
+}

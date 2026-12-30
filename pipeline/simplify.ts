@@ -2,7 +2,7 @@
  * Step 4. Turns the roads that matter into the network the browser loads: joins everything between
  * two junctions into one link, straightens bends too small to see, and packs the result.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import {
   decodeNetwork,
@@ -383,10 +383,13 @@ const save = (name: string, value: unknown) =>
 save('tolls.json', { plazas: extras.plazas.map((p) => p.name), tariffs, exits })
 const towns = spots(extras.towns)
 const sites = spots(extras.sites)
-save(
-  'towns.json',
-  towns.map((t) => [t.key, t.name, numberOf.get(t.node), round(t.lon), round(t.lat)]),
-)
+/** INEGI does not mark state capitals. People look for Guadalajara, not for its larger suburb. */
+const CAPITALS =
+  '010010001 020020001 030030001 040020001 050300001 060020001 071010001 080190001 090150001 100050001 110150001 120290001 130480001 140390001 151060001 160530001 170070001 180170001 190390001 200670001 211140001 220140001 230040001 240280001 250060001 260300001 270040001 280410001 290330001 300870001 310500001 320560001'.split(
+    ' ',
+  )
+
+save('towns.json', nameTowns(towns))
 save(
   'sites.json',
   sites.map((s) => [
@@ -407,3 +410,53 @@ console.log({
   towns: `${towns.length}/${extras.towns.length}`,
   sites: `${sites.length}/${extras.sites.length}`,
 })
+
+/** Adds what the search box needs: municipality, state, and people for ranking. */
+function nameTowns(list: typeof towns) {
+  const raw = (file: string) =>
+    JSON.parse(readFileSync(new URL(`../data/raw/${file}`, import.meta.url), 'utf8'))
+  const stateNames: Record<string, string> = {}
+  for (const f of raw('states.json').features)
+    stateNames[f.properties.cve_ent] = shortState(f.properties.nomgeo)
+  const municipalities = new Map<string, { name: string; people: number }>()
+  for (const state of Object.keys(stateNames))
+    for (const m of raw(`municipalities-${state}.json`).datos)
+      municipalities.set(m.cvegeo, { name: m.nomgeo, people: Number(m.pob_total) })
+
+  return {
+    states: stateNames,
+    towns: list
+      .map((t) => {
+        const place = municipalities.get(t.key.slice(0, 5))
+        const isSeat = t.key.endsWith('0001')
+        let name = t.name
+        // Official names are long: "Heroica Puebla de Zaragoza" is Puebla to everyone.
+        if (isSeat && place && name !== place.name && name.includes(place.name)) name = place.name
+        if (t.key === '090150001') name = 'Ciudad de México'
+        // Mexico City's seats are boroughs of one city, which the first of them stands for.
+        const people =
+          !isSeat || (t.key.startsWith('09') && t.key !== '090150001')
+            ? 0
+            : t.key === '090150001'
+              ? 9_209_944
+              : (place?.people ?? 0)
+        return [
+          t.key,
+          name,
+          numberOf.get(t.node)!,
+          round(t.lon),
+          round(t.lat),
+          people,
+          place && place.name !== name ? place.name : '',
+        ] as const
+      })
+      .sort((p, q) => q[5] - p[5]),
+    capitals: CAPITALS,
+  }
+}
+
+/** "Coahuila de Zaragoza" is Coahuila, but "Estado de México" needs its first half. */
+function shortState(name: string): string {
+  if (name === 'México') return 'Estado de México'
+  return name.replace(/ de (Zaragoza|Ocampo|Ignacio de la Llave)$/, '')
+}

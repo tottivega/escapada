@@ -1,0 +1,123 @@
+import type { TownForecast } from './forecast.ts'
+import type { Category } from './places.ts'
+
+export interface Town {
+  /** INEGI key: state, municipality and locality. */
+  key: string
+  name: string
+  /** Municipality, when it says something the name does not. */
+  municipality: string
+  state: string
+  node: number
+  lon: number
+  lat: number
+  /** People in the municipality, for municipal seats. 0 for other towns. */
+  people: number
+  capital: boolean
+}
+
+export interface Site {
+  id: string
+  name: string
+  category: Category
+  node: number
+  lon: number
+  lat: number
+}
+
+const BASE = import.meta.env.BASE_URL
+
+async function json<T>(path: string): Promise<T> {
+  const response = await fetch(BASE + path)
+  if (!response.ok) throw new Error(`${path} answered ${response.status}`)
+  return response.json()
+}
+
+export async function loadPlaces(): Promise<{ towns: Town[]; sites: Site[] }> {
+  const [towns, sites] = await Promise.all([
+    json<{
+      states: Record<string, string>
+      capitals: string[]
+      towns: [string, string, number, number, number, number, string][]
+    }>('data/towns.json'),
+    json<[string, string, Category, number, number, number][]>('data/sites.json'),
+  ])
+  const capitals = new Set(towns.capitals)
+  return {
+    towns: towns.towns.map(([key, name, node, lon, lat, people, municipality]) => ({
+      key,
+      name,
+      node,
+      lon,
+      lat,
+      people,
+      municipality,
+      capital: capitals.has(key),
+      state: towns.states[key.slice(0, 2)],
+    })),
+    sites: sites.map(([id, name, category, node, lon, lat]) => ({
+      id,
+      name,
+      category,
+      node,
+      lon,
+      lat,
+    })),
+  }
+}
+
+export async function loadForecast(): Promise<TownForecast[]> {
+  const { towns } = await json<{ towns: TownForecast[] }>('api/weather')
+  // A cached forecast can still list yesterday.
+  const now = new Date()
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((n) => String(n).padStart(2, '0'))
+    .join('-')
+  const current = towns
+    .map((t) => ({ ...t, days: t.days.filter((d) => d.date >= today) }))
+    .filter((t) => t.days.length > 0)
+  if (!current.length) throw new Error('the forecast is out of date')
+  return current
+}
+
+/** The page about a place in the culture ministry's catalog, if it came from there. */
+export function sicPage(site: Site): string | undefined {
+  if (!site.id.startsWith('s')) return undefined
+  const table = site.category === 'ruins' ? 'zona_arqueologica' : 'museo'
+  return `https://sic.cultura.gob.mx/ficha.php?table=${table}&table_id=${site.id.slice(1)}`
+}
+
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
+/** Towns that match what was typed: bigger ones first, then those that start with it. */
+export function findTowns(towns: Town[], typed: string, limit = 8): Town[] {
+  const query = fold(typed.trim())
+  if (!query) return [...towns].sort((a, b) => b.people - a.people).slice(0, limit)
+  return towns
+    .map((town) => {
+      const name = fold(town.name)
+      const place = fold(`${town.name}, ${town.municipality} ${town.state}`)
+      const score = name.startsWith(query)
+        ? 3
+        : name.split(' ').some((w) => w.startsWith(query))
+          ? 2
+          : place.includes(query)
+            ? 1
+            : 0
+      return { town, score: score && score + Math.log10(town.people + 10) / 4 }
+    })
+    .filter((t) => t.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((t) => t.town)
+}
+
+export function nearestTown(towns: Town[], lon: number, lat: number): Town {
+  const squash = Math.cos((lat * Math.PI) / 180)
+  const distance = (t: Town) => Math.hypot((t.lon - lon) * squash, t.lat - lat)
+  return towns.reduce((best, t) => (distance(t) < distance(best) ? t : best))
+}

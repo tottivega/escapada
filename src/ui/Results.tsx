@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react'
+import type { DayForecast } from '../data/forecast.ts'
+import type { Site } from '../data/load.ts'
+import type { Category } from '../data/places.ts'
+import { duration, number, type Language, type Text } from '../i18n.ts'
+import { Pictogram } from './icons.tsx'
+
+interface Props {
+  t: Text
+  language: Language
+  sites: Site[]
+  order: number[]
+  minutes: Float32Array
+  kinds: ReadonlySet<Category>
+  available: readonly Category[]
+  onKind(kind: Category): void
+  onAllKinds(): void
+  days: string[]
+  day: number
+  onDay(day: number): void
+  weatherDown: boolean
+  skyAt(site: number): DayForecast | undefined
+  onChoose(site: number): void
+}
+
+const PAGE = 25
+
+export function Results(p: Props) {
+  const { t } = p
+  const [count, setCount] = useState(PAGE)
+  useEffect(() => setCount(PAGE), [p.kinds])
+
+  return (
+    <section className="results">
+      <div className="kinds" role="group">
+        <button aria-pressed={p.kinds.size === 0} onClick={p.onAllKinds}>
+          {t.all}
+        </button>
+        {p.available.map((kind) => (
+          <button key={kind} aria-pressed={p.kinds.has(kind)} onClick={() => p.onKind(kind)}>
+            <Pictogram kind={kind} />
+            {t.categories[kind]}
+          </button>
+        ))}
+      </div>
+      <div className="summary">
+        <h2 aria-live="polite">{p.order.length ? t.within(number(p.order.length)) : t.nothing}</h2>
+        {p.days.length > 0 && (
+          <div className="days" role="group" aria-label={t.day}>
+            {p.days.map((date, i) => (
+              <button key={date} aria-pressed={i === p.day} onClick={() => p.onDay(i)}>
+                {dayName(date, p.language, t)}
+              </button>
+            ))}
+          </div>
+        )}
+        {p.weatherDown && <p className="muted">{t.noWeather}</p>}
+      </div>
+      <ol className="places">
+        {p.order.slice(0, count).map((i) => {
+          const site = p.sites[i]
+          const sky = p.skyAt(i)
+          return (
+            <li key={site.id}>
+              <button onClick={() => p.onChoose(i)}>
+                <Pictogram kind={site.category} />
+                <span className="name">
+                  {site.name}
+                  {sky && (
+                    <small>
+                      {sky.max}°, {sky.rain > 0 ? t.rain(sky.rain) : t.sky(sky.sky)}
+                    </small>
+                  )}
+                </span>
+                <span className="time">{duration(p.minutes[i])}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+      {p.order.length > count && (
+        <button className="more" onClick={() => setCount(count + PAGE)}>
+          {t.more}
+        </button>
+      )}
+    </section>
+  )
+}
+
+export function dayName(date: string, language: Language, t: Text): string {
+  // Noon, so that no time zone turns it into the day before.
+  const day = new Date(`${date}T12:00:00`)
+  const today = new Date()
+  const ahead = Math.round((day.getTime() - today.setHours(12, 0, 0, 0)) / 86_400_000)
+  if (ahead === 0) return t.today
+  if (ahead === 1) return t.tomorrow
+  return day.toLocaleDateString(language === 'es' ? 'es-MX' : 'en-US', {
+    weekday: 'short',
+    day: 'numeric',
+  })
+}
