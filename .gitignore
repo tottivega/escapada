@@ -1,0 +1,7 @@
+node_modules
+dist
+.vercel
+.env*
+# Raw downloads and cached API answers: large, or not ours to redistribute
+data/raw
+data/cache
