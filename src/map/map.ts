@@ -391,8 +391,10 @@ export class RoadMap {
     ])
   }
 
-  /** Frames the area within reach. Without `force`, only if nobody moved the map by hand. */
-  /** Frames these towns and every road within reach, unless somebody moved the map by hand. */
+  /**
+   * Frames these towns and every road within reach, unless somebody moved the map by hand and
+   * `force` is not set.
+   */
   showReach(towns: Point[], padding: Padding, force: boolean) {
     if (this.movedByHand && !force) return
     const box = this.roads?.litBox()
