@@ -399,17 +399,31 @@ export class RoadMap {
   }
 
   /**
-   * Frames these towns and every road within reach, unless somebody moved the map by hand and
-   * `force` is not set.
+   * Frames these towns and every road within reach. Whoever moved the map by hand keeps their view,
+   * unless `force` is set or nothing within reach is left in it.
    */
   showReach(towns: Point[], padding: Padding, force: boolean) {
-    if (this.movedByHand && !force) return
     const box = this.roads?.litBox()
     const corner = (x: number, y: number) => {
       const { lng, lat } = new MercatorCoordinate(x, y).toLngLat()
       return { lon: lng, lat }
     }
-    this.frame(box ? [...towns, corner(box[0], box[1]), corner(box[2], box[3])] : towns, padding)
+    const reach = box ? [corner(box[0], box[1]), corner(box[2], box[3])] : towns
+    if (this.movedByHand && !force && this.isInSight(reach, padding)) return
+    this.frame([...towns, ...reach], padding)
+  }
+
+  /** Whether the box around these points touches the part of the map that nothing covers. */
+  private isInSight(points: Point[], padding: Padding): boolean {
+    const spots = points.map(({ lon, lat }) => this.map.project([lon, lat]))
+    const { clientWidth, clientHeight } = this.map.getContainer()
+    const [xs, ys] = [spots.map((p) => p.x), spots.map((p) => p.y)]
+    return (
+      Math.max(...xs) > padding.left &&
+      Math.min(...xs) < clientWidth - padding.right &&
+      Math.max(...ys) > padding.top &&
+      Math.min(...ys) < clientHeight - padding.bottom
+    )
   }
 
   /** Frames the same as last time, after the window changes. */

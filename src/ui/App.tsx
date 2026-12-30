@@ -231,7 +231,7 @@ export function App() {
   }, [])
 
   // Frame the reachable area at once for a new origin, and after the sliders come to rest. Whoever
-  // moved the map by hand keeps their view until they change the origin.
+  // moved the map by hand keeps their view while it shows something within reach.
   useEffect(() => {
     if (!places || !origins.length || !minutes || chosen !== null) return
     const frame = (force: boolean) => map.current?.showReach(origins, padding(), force)
