@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { Tolls } from '../src/engine/graph.ts'
 import { decodeNetwork, FERRY, ONE_WAY, toGraph } from '../src/engine/network.ts'
-import { cutPieces, largest, timesAlong } from '../src/engine/pieces.ts'
+import { cutPieces, timesAlong } from '../src/engine/pieces.ts'
 import { passing } from '../src/engine/routes.ts'
 import { arrivals, search, UNREACHED } from '../src/engine/search.ts'
 
@@ -80,11 +80,6 @@ describe('lighting a road', () => {
     expect(start).toBeCloseTo(10)
     expect(end).toBe(1e6)
   })
-})
-
-it('waits for whoever arrives last', () => {
-  const [ana, luis] = [Float32Array.of(10, 50, 30), Float32Array.of(20, 40, Infinity)]
-  expect([...largest([ana, luis])]).toEqual([20, 50, Infinity])
 })
 
 it('lights the whole way to every town, not only the part that the fastest driver can pay', () => {

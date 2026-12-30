@@ -8,8 +8,6 @@ export interface Car {
 /** What a shared link remembers. */
 export interface LinkState {
   town: string
-  /** Where the other person comes from, when two want to meet. */
-  friend?: string
   hours: number
   budget: number
   car: Car
@@ -29,11 +27,8 @@ export function readLink(search = location.search): LinkState {
     const value = Number(q.get(key))
     return q.get(key) && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback
   }
-  const town = q.get('desde') || DEFAULTS.town
-  const friend = q.get('con') || undefined
   return {
-    town,
-    friend: friend === town ? undefined : friend,
+    town: q.get('desde') || DEFAULTS.town,
     // In the steps of the sliders.
     hours: Math.round(read('horas', DEFAULTS.hours, 0.5, MAX_HOURS) * 4) / 4,
     budget: Math.round(read('pesos', DEFAULTS.budget, 100, MAX_BUDGET) / 50) * 50,
@@ -53,7 +48,6 @@ export function writeLink(state: LinkState) {
     horas: String(state.hours),
     pesos: String(state.budget),
   })
-  if (state.friend) q.set('con', state.friend)
   if (state.car.kmPerLiter !== DEFAULTS.car.kmPerLiter) q.set('kml', String(state.car.kmPerLiter))
   if (state.car.pesosPerLiter !== DEFAULTS.car.pesosPerLiter)
     q.set('litro', String(state.car.pesosPerLiter))

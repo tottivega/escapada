@@ -11,11 +11,11 @@ interface Props {
   language: Language
   site: Site
   story?: Story
-  origins: Town[]
-  /** For each origin, the ways to get here. */
-  options: RouteOption[][] | null
-  picked: number[]
-  onPick(origin: number, way: number): void
+  origin: Town
+  /** The ways to get here. */
+  options: RouteOption[] | null
+  picked: number
+  onPick(way: number): void
   budget: number
   forecast?: TownForecast
   onBack(): void
@@ -23,7 +23,7 @@ interface Props {
 }
 
 export function Detail(p: Props) {
-  const { t, site, origins } = p
+  const { t, site, origin, options } = p
   const [copied, setCopied] = useState(false)
   const [broken, setBroken] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
@@ -32,7 +32,6 @@ export function Detail(p: Props) {
   const page = sicPage(site)
   const photo = p.story?.photo
   const about = p.language === 'es' ? p.story?.es : p.story?.en
-  const meeting = origins.length > 1
 
   return (
     <section className="detail">
@@ -65,20 +64,18 @@ export function Detail(p: Props) {
         </figure>
       )}
 
-      {p.options?.map((ways, i) => (
+      {options && (
         <Trip
-          key={i}
           t={t}
-          title={t.waysFrom(origins[i].name)}
-          ways={ways}
-          picked={p.picked[i]}
-          onPick={(way) => p.onPick(i, way)}
+          title={t.waysFrom(origin.name)}
+          ways={options}
+          picked={p.picked}
+          onPick={p.onPick}
           budget={p.budget}
-          folded={meeting}
         />
-      ))}
+      )}
 
-      {site.beyond > 0 && p.options?.some((ways) => ways.length > 0) && (
+      {site.beyond > 0 && options && options.length > 0 && (
         <p className="about">{(site.boat ? t.boat : t.beyond)(site.beyond)}</p>
       )}
 
@@ -100,16 +97,9 @@ export function Detail(p: Props) {
       )}
 
       <div className="actions">
-        {origins.map((from, i) => (
-          <a
-            key={from.key}
-            href={directions(from, site, p.options?.[i]?.[p.picked[i]])}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {meeting ? t.directionsFrom(from.name) : t.directions}
-          </a>
-        ))}
+        <a href={directions(origin, site, options?.[p.picked])} target="_blank" rel="noreferrer">
+          {t.directions}
+        </a>
         {p.story?.article && (
           <a href={p.story.article} target="_blank" rel="noreferrer">
             Wikipedia
@@ -161,12 +151,10 @@ interface TripProps {
   picked: number
   onPick(way: number): void
   budget: number
-  /** With two people on the page, the bills wait behind a click. */
-  folded: boolean
 }
 
-/** How one person gets there: the ways to choose from, and the bill of the one they picked. */
-function Trip({ t, title, ways, picked, onPick, budget, folded }: TripProps) {
+/** How to get there: the ways to choose from, and the bill of the one they picked. */
+function Trip({ t, title, ways, picked, onPick, budget }: TripProps) {
   const dearest = Math.max(...ways.map(roundTrip))
   const label = (i: number) => {
     if (ways.length === 1) return t.only
@@ -191,18 +179,12 @@ function Trip({ t, title, ways, picked, onPick, budget, folded }: TripProps) {
           </button>
         ))}
       </div>
-      {ways[picked] &&
-        (folded ? (
-          <details className="bill">
-            <summary>{t.receipt}</summary>
-            <Bill t={t} way={ways[picked]} />
-          </details>
-        ) : (
-          <>
-            <h3>{t.receipt}</h3>
-            <Bill t={t} way={ways[picked]} />
-          </>
-        ))}
+      {ways[picked] && (
+        <>
+          <h3>{t.receipt}</h3>
+          <Bill t={t} way={ways[picked]} />
+        </>
+      )}
     </>
   )
 }

@@ -8,8 +8,6 @@ import { Pictogram } from './icons.tsx'
 interface Props {
   /** Kept in the page while a place is open, so that going back finds the list as it was. */
   hidden: boolean
-  /** Two people are looking for a place between them. */
-  meeting: boolean
   /** Both sliders are at the end, so asking for more makes no sense. */
   atMost: boolean
   t: Text
@@ -60,15 +58,7 @@ export function Results(p: Props) {
       </div>
       <div className="summary">
         <h2 aria-live="polite">
-          {p.order.length
-            ? (p.meeting ? t.withinBoth : t.within)(number(p.order.length))
-            : p.meeting
-              ? p.atMost
-                ? t.nothingBothEver
-                : t.nothingBoth
-              : p.atMost
-                ? t.nothingEver
-                : t.nothing}
+          {p.order.length ? t.within(number(p.order.length)) : p.atMost ? t.nothingEver : t.nothing}
         </h2>
         {p.days.length > 0 && (
           <div className="days" role="group" aria-label={t.day}>

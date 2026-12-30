@@ -64,7 +64,7 @@ export class RoadMap {
   private limit = 0
   private kinds: ReadonlySet<Category> = new Set()
   private minutes: Float32Array | null = null
-  private origins: Town[] = []
+  private origin: Town | null = null
   private chosen: Site | null = null
   /** The latest data of every source that changes. */
   private shown = new Map<string, SourceData>()
@@ -313,7 +313,7 @@ export class RoadMap {
     if (this.roads && !this.map.getLayer('roads')) this.map.addLayer(this.roads, 'route-case')
     for (const [source, data] of this.shown) this.show(source, data)
     this.filterSites()
-    this.hideOriginNames()
+    this.hideOriginName()
   }
 
   private show(source: string, data: SourceData) {
@@ -372,39 +372,32 @@ export class RoadMap {
     )
   }
 
-  setOrigins(towns: Town[]) {
-    this.show(
-      'origin',
-      points(towns.map((t) => ({ at: [t.lon, t.lat], properties: { name: t.name } }))),
-    )
-    this.origins = towns
-    this.hideOriginNames()
+  setOrigin(town: Town) {
+    this.show('origin', points([{ at: [town.lon, town.lat], properties: { name: town.name } }]))
+    this.origin = town
+    this.hideOriginName()
   }
 
-  /** Their usual labels would sit under the dots. */
-  private hideOriginNames() {
+  /** Its usual label would sit under the dot. */
+  private hideOriginName() {
     if (!this.map.getLayer('towns')) return
-    const hidden = this.origins.map((town) => this.towns.indexOf(town))
-    this.map.setFilter('towns', [
-      'all',
-      TOWN_FITS,
-      ['!', ['in', ['get', 'i'], ['literal', hidden]]],
-    ])
+    const hidden = this.origin ? this.towns.indexOf(this.origin) : -1
+    this.map.setFilter('towns', ['all', TOWN_FITS, ['!=', ['get', 'i'], hidden]])
   }
 
   /**
-   * Frames these towns and every road within reach. Whoever moved the map by hand keeps their view,
+   * Frames this town and every road within reach. Whoever moved the map by hand keeps their view,
    * unless `force` is set or nothing within reach is left in it.
    */
-  showReach(towns: Point[], padding: Padding, force: boolean) {
+  showReach(town: Point, padding: Padding, force: boolean) {
     const box = this.roads?.litBox()
     const corner = (x: number, y: number) => {
       const { lng, lat } = new MercatorCoordinate(x, y).toLngLat()
       return { lon: lng, lat }
     }
-    const reach = box ? [corner(box[0], box[1]), corner(box[2], box[3])] : towns
+    const reach = box ? [corner(box[0], box[1]), corner(box[2], box[3])] : [town]
     if (this.movedByHand && !force && this.isInSight(reach, padding)) return
-    this.frame([...towns, ...reach], padding)
+    this.frame([town, ...reach], padding)
   }
 
   /** Whether the box around these points touches the part of the map that nothing covers. */
@@ -447,19 +440,16 @@ export class RoadMap {
           : [],
       ),
     )
-    if (!site) this.showRoutes([])
+    if (!site) this.showRoute([])
   }
 
-  showRoutes(paths: [number, number][][], padding?: Padding) {
-    this.show('route', lines(paths))
-    const end = paths[0]?.at(-1)
+  showRoute(path: [number, number][], padding?: Padding) {
+    this.show('route', lines(path.length ? [path] : []))
+    const end = path.at(-1)
     const site = this.chosen
     this.show('last-stretch', lines(end && site?.beyond ? [[end, [site.lon, site.lat]]] : []))
     if (padding)
-      this.frame(
-        [...paths.flat().map(([lon, lat]) => ({ lon, lat })), ...(site ? [site] : [])],
-        padding,
-      )
+      this.frame([...path.map(([lon, lat]) => ({ lon, lat })), ...(site ? [site] : [])], padding)
   }
 }
 

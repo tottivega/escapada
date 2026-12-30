@@ -4,7 +4,6 @@ import { readLink } from '../src/ui/link.ts'
 it('starts in Mexico City with nothing in the link', () => {
   expect(readLink('')).toEqual({
     town: '090150001',
-    friend: undefined,
     hours: 3,
     budget: 1200,
     car: { kmPerLiter: 13, pesosPerLiter: 24 },
@@ -13,10 +12,9 @@ it('starts in Mexico City with nothing in the link', () => {
 })
 
 it('reads what a shared link says', () => {
-  const link = '?desde=140390001&con=090150001&horas=4.5&pesos=2500&kml=18&litro=25.5&lugar=z68'
+  const link = '?desde=140390001&horas=4.5&pesos=2500&kml=18&litro=25.5&lugar=z68'
   expect(readLink(link)).toEqual({
     town: '140390001',
-    friend: '090150001',
     hours: 4.5,
     budget: 2500,
     car: { kmPerLiter: 18, pesosPerLiter: 25.5 },
@@ -33,8 +31,4 @@ it('ignores what makes no sense', () => {
 
 it('stays on the steps of the sliders', () => {
   expect(readLink('?horas=1.999&pesos=1234')).toMatchObject({ hours: 2, budget: 1250 })
-})
-
-it('does not send two people from the same town to meet', () => {
-  expect(readLink('?desde=140390001&con=140390001').friend).toBeUndefined()
 })

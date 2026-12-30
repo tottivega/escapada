@@ -10,9 +10,8 @@ const MIN_HOURS = 0.5
 interface Props {
   t: Text
   towns: Town[]
-  /** One town, or two when people want to meet. */
-  origins: Town[]
-  onOrigins(towns: Town[]): void
+  origin: Town
+  onOrigin(town: Town): void
   hours: number
   maxHours: number
   onHours(hours: number): void
@@ -25,48 +24,13 @@ interface Props {
 
 export function Controls(p: Props) {
   const { t } = p
-  const [mine, friends] = p.origins
-  const [inviting, setInviting] = useState(false)
-  const meeting = p.origins.length > 1
   return (
     <>
-      <TownPicker
-        t={t}
-        label={t.from}
-        towns={p.towns}
-        town={mine}
-        except={friends}
-        onTown={(town) => p.onOrigins(friends ? [town, friends] : [town])}
-      />
-      {meeting || inviting ? (
-        <div className="friend">
-          <TownPicker
-            t={t}
-            label={t.andFrom}
-            towns={p.towns}
-            town={friends}
-            except={mine}
-            onTown={(town) => {
-              setInviting(false)
-              p.onOrigins([mine, town])
-            }}
-            onLeave={() => setInviting(false)}
-          />
-          {meeting && (
-            <button className="plain" onClick={() => p.onOrigins([mine])}>
-              {t.noMeet}
-            </button>
-          )}
-        </div>
-      ) : (
-        <button className="plain invite" onClick={() => setInviting(true)}>
-          {t.meet}
-        </button>
-      )}
+      <TownPicker t={t} towns={p.towns} town={p.origin} onTown={p.onOrigin} />
       <div className="dials">
         <label className="dial">
           <span>
-            <strong>{hoursText(p.hours)}</strong> {meeting ? t.oneWayEach : t.oneWay}
+            <strong>{hoursText(p.hours)}</strong> {t.oneWay}
           </span>
           <input
             type="range"
@@ -83,7 +47,7 @@ export function Controls(p: Props) {
         </label>
         <label className="dial">
           <span>
-            <strong>{pesos(p.budget)}</strong> {meeting ? t.roundTripEach : t.roundTrip}
+            <strong>{pesos(p.budget)}</strong> {t.roundTrip}
           </span>
           <input
             type="range"
@@ -191,22 +155,14 @@ function Amount(p: {
 
 function TownPicker({
   t,
-  label,
   towns,
   town: current,
-  except,
   onTown,
-  onLeave,
 }: {
   t: Text
-  label: string
   towns: Town[]
-  /** Without one, the box opens ready to type. */
-  town?: Town
-  /** Where the other person comes from. Two people in one town have nothing to look for here. */
-  except?: Town
+  town: Town
   onTown(town: Town): void
-  onLeave?(): void
 }) {
   const id = useId()
   const [typed, setTyped] = useState<string | null>(null)
@@ -216,7 +172,7 @@ function TownPicker({
   const question = useRef(0)
   const [problem, setProblem] = useState<'noLocation' | 'farAway' | null>(null)
   const open = typed !== null
-  const matches = open ? findTowns(towns, typed).filter((town) => town !== except) : []
+  const matches = open ? findTowns(towns, typed) : []
   const canLocate = open && !typed && 'geolocation' in navigator
   const choices = matches.length + (canLocate ? 1 : 0)
 
@@ -238,7 +194,7 @@ function TownPicker({
         if (asked !== question.current) return
         const town = nearestTown(towns, coords.longitude, coords.latitude)
         if (!town) giveUp('farAway')
-        else if (town !== except) pick(town)
+        else pick(town)
       },
       () => {
         if (asked === question.current) giveUp('noLocation')
@@ -248,7 +204,7 @@ function TownPicker({
 
   return (
     <div className="town">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>{t.from}</label>
       <input
         id={id}
         role="combobox"
@@ -259,8 +215,7 @@ function TownPicker({
         autoComplete="off"
         spellCheck={false}
         placeholder={t.search}
-        autoFocus={!current}
-        value={typed ?? current?.name ?? ''}
+        value={typed ?? current.name}
         onFocus={() => {
           setTyped('')
           // Enter does nothing until something is typed or picked with the arrows.
@@ -271,7 +226,6 @@ function TownPicker({
           // away as well, but the box is still the active element then.
           if (document.activeElement !== e.currentTarget) question.current++
           setTyped(null)
-          onLeave?.()
         }}
         onChange={(e) => {
           setTyped(e.target.value)

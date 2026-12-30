@@ -116,23 +116,6 @@ test('picking a car by its picture changes the bill, and the exact number can st
   await expect.poll(() => found(page)).toBeGreaterThan(start)
 })
 
-test('two people only see what both can reach', async ({ page }) => {
-  await page.goto(`/?desde=${LA_PAZ}&horas=4&pesos=2500`)
-  await expect(places(page).first()).toBeVisible()
-  const alone = await found(page)
-  await page.getByRole('button', { name: '¿Nos vemos a medio camino?' }).click()
-  await page.keyboard.type('loreto')
-  await page.getByRole('option', { name: 'Baja California Sur' }).first().click()
-  await expect.poll(() => found(page)).toBeLessThan(alone)
-  expect(await found(page)).toBeGreaterThan(0)
-  await expect(page).toHaveURL(/con=030090001/)
-  await places(page).first().getByRole('button').click()
-  await expect(page.locator('.ways')).toHaveCount(2)
-  await page.goBack()
-  await page.getByRole('button', { name: 'Quitar' }).click()
-  await expect.poll(() => found(page)).toBe(alone)
-})
-
 test('weather goes by date, not by position', async ({ page }) => {
   await page.goto('/?horas=2&pesos=1000')
   await expect(places(page).first()).toBeVisible()

@@ -84,8 +84,7 @@ from Mexico City, Guadalajara and Oaxaca:
 ## Time and memory
 
 One search from Mexico City takes 0.6 to 0.9 seconds on one core of a cloud server, and the engine
-peaks at 310 MB of memory, half of it for Node and the road network. Meeting halfway with
-Guadalajara keeps two searches and peaks at 540 MB. A laptop has room for that. It has not been
+peaks at 310 MB of memory, half of it for Node and the road network. A laptop has room for that. It has not been
 tried on a phone with little memory, where the browser may close the page. Raising the 3 pesos is
 the first thing to try there, because it decides how many routes are kept.
 

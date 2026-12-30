@@ -28,8 +28,7 @@ export interface RoadTimes {
 }
 
 /**
- * The recommended route to each sight: affordable, and the best value among the fastest ones. With two
- * origins, the numbers of whoever takes longer and of whoever pays more.
+ * The recommended route to each sight: affordable, and the best value among the fastest ones.
  */
 export interface PlaceArrivals {
   /** Minutes to each sight, in the order of sites.json. Infinity when out of budget. */
@@ -68,8 +67,7 @@ export interface RouteOption {
 export type Request =
   | { type: 'load'; base: string }
   | { type: 'sites'; nodes: Uint32Array }
-  /** One origin, or two when people want to meet somewhere. */
-  | { type: 'origins'; nodes: number[]; pesosPerKm: number; budget: number }
+  | { type: 'origin'; node: number; pesosPerKm: number; budget: number }
   | { type: 'budget'; budget: number }
   | { type: 'routes'; node: number; budget: number }
 
@@ -77,7 +75,7 @@ export type Response =
   | { type: 'loaded'; roads: Roads }
   | {
       type: 'arrivals'
-      /** True when an origin changed, not just the budget or the car. */
+      /** True when the origin changed, not just the budget or the car. */
       fresh: boolean
       times: RoadTimes
       places: PlaceArrivals
@@ -87,7 +85,7 @@ export type Response =
       labels: number
     }
   /** For each origin, every sensible way to get there. */
-  | { type: 'routes'; node: number; options: RouteOption[][] }
+  | { type: 'routes'; node: number; options: RouteOption[] }
   | { type: 'failed'; message: string }
 
 export const MAX_HOURS = 8

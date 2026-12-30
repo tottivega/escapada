@@ -39,9 +39,6 @@ skips the positions that the slider has already left. Moving the hours slider do
 worker: arrival times are in the graphics card, and the limit is a number in the
 [shader](../src/map/roads-layer.ts).
 
-Meeting halfway is the same search, once per person. Every place then takes the time of whoever
-arrives last and the cost of whoever pays more, so the map lights up only where both can go.
-
 ## 2. Tolls depend on the past
 
 Some toll roads charge a flat price. Others hand you a ticket at the entrance and charge at the exit
