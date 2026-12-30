@@ -156,6 +156,19 @@ describe('suggestions', () => {
     const sites = [site('beach', 20, { boat: true, beyond: 9 }), site('beach', 15)]
     expect(suggest(sites, new Float32Array([90, 90]), 120, sunny)).toEqual([1, 0])
   })
+  it('does not take silence about the weather for good weather', () => {
+    const sites = [site('ruins', 30), site('ruins', 60), site('beach')]
+    const sky = (i: number) => (i === 0 ? undefined : { ...clear, rain: 70 })
+    expect(suggest(sites, new Float32Array([90, 90, 90]), 120, sky)[0]).toBe(1)
+  })
+  it('does not call an hour and a quarter too close, however long the day', () => {
+    const sites = [site('ruins', 60), site('ruins', 40)]
+    expect(suggest(sites, new Float32Array([75, 350]), 360, sunny)[0]).toBe(0)
+  })
+  it('prefers the shorter drive to the same thing', () => {
+    const sites = [site('town', 30), site('town', 30, { lat: 21 })]
+    expect(suggest(sites, new Float32Array([340, 100]), 360, sunny)[0]).toBe(1)
+  })
   it('does not fill the list with one spot', () => {
     const sites = [site('ruins', 60), site('water', 30), site('water', 5, { lat: 21 })]
     expect(suggest(sites, new Float32Array(3).fill(90), 120, sunny)).toEqual([0, 2, 1])

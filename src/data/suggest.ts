@@ -50,15 +50,20 @@ export function suggest(
   skyAt: (site: number) => TownForecast['days'][number] | undefined,
 ): number[] {
   const byKind = new Map<Category, { index: number; score: number }[]>()
+  const skies = sites.flatMap((_, i) => (minutes[i] <= limit ? (skyAt(i) ?? []) : [])).map(niceness)
+  /** Where nobody knows the weather, neither good nor bad. */
+  const usual = skies.length ? skies.reduce((a, b) => a + b) / skies.length : 1
+  const farEnough = Math.min(limit / 4, 75)
   sites.forEach((site, index) => {
     if (minutes[index] > limit) return
-    const share = minutes[index] / limit
-    const trip = share < 0.25 ? 0.35 + share * 2.6 : 1
+    // Between two that are far enough, the shorter drive.
+    const trip =
+      0.35 + 0.65 * Math.min(1, minutes[index] / farEnough) - (0.06 * minutes[index]) / limit
     const sky = skyAt(index)
     // The same place always gets the same nudge, so the list does not shuffle under the user.
     const nudge = ((index * 2654435761) % 1000) / 1000
     const appeal = (0.4 * DRAW[site.category] + 0.6 * renown(site)) * (site.boat ? 0.6 : 1)
-    const score = appeal * trip * (sky ? 0.4 + 0.6 * niceness(sky) : 1) + nudge * 0.05
+    const score = appeal * trip * (0.4 + 0.6 * (sky ? niceness(sky) : usual)) + nudge * 0.05
     const list = byKind.get(site.category)
     if (list) list.push({ index, score })
     else byKind.set(site.category, [{ index, score }])
