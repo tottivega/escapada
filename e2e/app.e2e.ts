@@ -101,7 +101,7 @@ test('weather goes by date, not by position', async ({ page }) => {
 /** Roads within reach are the only yellow and orange thing on the map. */
 async function litPixels(page: Page) {
   const picture = (
-    await page.screenshot({ clip: { x: 420, y: 0, width: 780, height: 760 } })
+    await page.screenshot({ clip: { x: 420, y: 0, width: 480, height: 560 } })
   ).toString('base64')
   return page.evaluate(async (base64) => {
     const answer = await fetch(`data:image/png;base64,${base64}`)
@@ -119,8 +119,7 @@ async function litPixels(page: Page) {
 test('the map comes back after losing the graphics card', async ({ page }) => {
   await page.goto('/?horas=3&pesos=1200')
   await expect(places(page).first()).toBeVisible()
-  await page.waitForTimeout(3000)
-  await expect.poll(() => litPixels(page)).toBeGreaterThan(10_000)
+  await expect.poll(() => litPixels(page)).toBeGreaterThan(5000)
   await page.locator('.map canvas').evaluate((canvas: HTMLCanvasElement) => {
     const card = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
     card.loseContext()
@@ -129,7 +128,7 @@ test('the map comes back after losing the graphics card', async ({ page }) => {
   // The page keeps working in the meantime.
   await push(page, 'Horas', 'ArrowRight', 1)
   await page.waitForTimeout(1000)
-  await expect.poll(() => litPixels(page)).toBeGreaterThan(10_000)
+  await expect.poll(() => litPixels(page)).toBeGreaterThan(5000)
 })
 
 test('the status page says who answered', async ({ page }) => {

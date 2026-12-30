@@ -5,14 +5,16 @@ export default defineConfig({
   testMatch: '*.e2e.ts',
   // Everybody draws a whole country without a graphics card, so one at a time.
   workers: 1,
-  timeout: 90_000,
-  expect: { timeout: 30_000 },
+  timeout: 180_000,
+  expect: { timeout: 60_000 },
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
   use: {
     baseURL: 'http://localhost:4173',
     locale: 'es-MX',
-    viewport: { width: 1200, height: 760 },
+    // Drawing takes most of the time, so few pixels and no animations.
+    viewport: { width: 900, height: 560 },
+    contextOptions: { reducedMotion: 'reduce' },
     launchOptions: {
       args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
     },
