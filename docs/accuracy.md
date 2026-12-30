@@ -4,7 +4,7 @@ How far to trust the map, what it gets wrong, and how each number was measured.
 
 ## The small network against INEGI's full one
 
-The browser gets 204,998 links instead of 5,367,810 roads. `npm run data:check` drives from 200 towns
+The browser gets 204,993 links instead of 5,367,810 roads. `npm run data:check` drives from 200 towns
 spread over the list to every other town, on both networks, and compares the trips of 30 minutes to 8
 hours:
 

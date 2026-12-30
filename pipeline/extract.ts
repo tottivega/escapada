@@ -3,6 +3,7 @@
  * Everything after this step works from the result, which loads in about a second.
  */
 import { DatabaseSync } from 'node:sqlite'
+import { FERRY_SPEED } from './edits.ts'
 import { readGeometry } from './gpkg.ts'
 import { KINDS } from './kinds.ts'
 import { saveColumns } from './columns.ts'
@@ -85,7 +86,7 @@ for (const ferry of ferries) {
   from[count] = ferry.UNION_INI
   to[count] = ferry.UNION_FIN
   meters[count] = ferry.LONGITUD
-  speed[count] = Number(ferry.VELOCIDAD) || 10
+  speed[count] = FERRY_SPEED[ferry.ID_TRANS] ?? (Number(ferry.VELOCIDAD) || 10)
   kind[count] = KINDS.indexOf('Transbordador')
   paved[count] = 1
   scale[count] = ferry.ESCALA_VIS

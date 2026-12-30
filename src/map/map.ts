@@ -1,4 +1,5 @@
 import {
+  MercatorCoordinate,
   AttributionControl,
   Map as MapLibre,
   NavigationControl,
@@ -57,6 +58,7 @@ export class RoadMap {
   readonly map: MapLibre
   private roads: RoadsLayer | null = null
   private movedByHand = false
+  private framed: Point[] = []
   private sites: Site[]
   private towns: Town[]
   private limit = 0
@@ -81,7 +83,8 @@ export class RoadMap {
       fitBoundsOptions: { padding: 24 },
       minZoom: 3.5,
       maxZoom: 13,
-      maxBounds: [-128, 7, -76, 40],
+      // Wide enough to the west for Tijuana to clear the panel.
+      maxBounds: [-146, 4, -74, 42],
       dragRotate: false,
       pitchWithRotate: false,
       attributionControl: false,
@@ -389,11 +392,28 @@ export class RoadMap {
   }
 
   /** Frames the area within reach. Without `force`, only if nobody moved the map by hand. */
-  showReach(places: { lon: number; lat: number }[], padding: Padding, force = true) {
-    if (!places.length || (this.movedByHand && !force)) return
+  /** Frames these towns and every road within reach, unless somebody moved the map by hand. */
+  showReach(towns: Point[], padding: Padding, force: boolean) {
+    if (this.movedByHand && !force) return
+    const box = this.roads?.litBox()
+    const corner = (x: number, y: number) => {
+      const { lng, lat } = new MercatorCoordinate(x, y).toLngLat()
+      return { lon: lng, lat }
+    }
+    this.frame(box ? [...towns, corner(box[0], box[1]), corner(box[2], box[3])] : towns, padding)
+  }
+
+  /** Frames the same as last time, after the window changes. */
+  reframe(padding: Padding) {
+    if (!this.movedByHand) this.frame(this.framed, padding)
+  }
+
+  private frame(points: Point[], padding: Padding) {
+    if (!points.length) return
     this.movedByHand = false
-    const lons = places.map((p) => p.lon)
-    const lats = places.map((p) => p.lat)
+    this.framed = points
+    const lons = points.map((p) => p.lon)
+    const lats = points.map((p) => p.lat)
     this.map.fitBounds(
       [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)],
       { padding, maxZoom: 9, duration: 1200 },
@@ -419,11 +439,16 @@ export class RoadMap {
     const site = this.chosen
     this.show('last-stretch', lines(end && site?.beyond ? [[end, [site.lon, site.lat]]] : []))
     if (padding)
-      this.showReach(
+      this.frame(
         [...paths.flat().map(([lon, lat]) => ({ lon, lat })), ...(site ? [site] : [])],
         padding,
       )
   }
+}
+
+interface Point {
+  lon: number
+  lat: number
 }
 
 export interface Padding {

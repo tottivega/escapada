@@ -15,6 +15,7 @@ export const NOT_PLACES = new Set([
   'i14166', // Mexcaltitán, already there as a magic town
   'i29292', // Hotels
   'i10551',
+  'i6374', // Bahía de los Ángeles, already there as a beach
 ])
 
 /** The article is about something else that has the same name. */
@@ -48,7 +49,11 @@ export const BY_BOAT: Record<string, number> = {
 /** Reserves whose middle is far from any road, by their entrance. */
 export const ENTRANCES: Record<string, [lon: number, lat: number]> = {
   q559789: [-87.47, 20.1], // Sian Ka'an
+  q5043814: [-106.42039, 31.34265], // Médanos de Samalayuca, by the dunes next to the highway
 }
+
+/** Ferries that INEGI has much slower than they are, by ID_TRANS, in km/h. */
+export const FERRY_SPEED: Record<number, number> = { 24: 17 } // Cozumel: a bit over an hour, not two
 
 /** Worth adding whatever Wikidata says they are. */
 export const WORTH_ADDING: Record<string, Category> = { Q912409: 'beach' } // Isla Contoy

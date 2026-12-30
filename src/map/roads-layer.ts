@@ -198,6 +198,23 @@ export class RoadsLayer implements CustomLayerInterface {
     this.map?.triggerRepaint()
   }
 
+  /** West, north, east and south of the roads within reach, in fractions of the world. */
+  litBox(): [number, number, number, number] | null {
+    const { far } = this.roads
+    if (!this.times) return null
+    let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity]
+    for (let i = 0; i < far.count; i++) {
+      if (Math.max(this.times.far[i * 2], this.times.far[i * 2 + 1]) > this.limit) continue
+      for (const at of [i * 4, i * 4 + 2]) {
+        west = Math.min(west, far.ends[at])
+        east = Math.max(east, far.ends[at])
+        north = Math.min(north, far.ends[at + 1])
+        south = Math.max(south, far.ends[at + 1])
+      }
+    }
+    return west < east ? [west, north, east, south] : null
+  }
+
   render(context: WebGLRenderingContext | WebGL2RenderingContext, input: CustomRenderMethodInput) {
     const gl = context as WebGL2RenderingContext
     if (this.timesChanged && this.times) {

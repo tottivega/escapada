@@ -11,9 +11,13 @@ await mapshaper.runCommands(
     `-i "${path('../data/raw/states.json')}"`,
     '-filter-fields cve_ent,nomgeo',
     '-rename-fields id=cve_ent,name=nomgeo',
+    // One island at a time, because keep-shapes only looks after whole shapes: Isla Mujeres is a sliver
+    // next to its state.
+    '-filter-islands min-area=2km2',
+    '-explode',
     '-simplify weighted 1.2% keep-shapes',
-    '-filter-islands min-area=20km2',
     '-clean',
+    '-dissolve id copy-fields=name',
     `-o "${path('../public/data/states.json')}" precision=0.0001 force`,
   ].join(' '),
 )

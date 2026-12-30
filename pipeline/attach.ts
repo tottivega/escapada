@@ -322,14 +322,17 @@ if (import.meta.main) {
   // Nobody runs boats to most islands far out in the Gulf of California.
   const isRemote = (s: Site) => s.boat && s.beyond > 10_000 && fame(s) < 13
   const wide = (s: Site) => ['nature', 'water', 'ruins'].includes(s.category)
+  const known = (s: Site) => fame(s) + (s.story || s.key in edits.DESCRIPTIONS ? 0.5 : 0)
   const places = unique.filter(
-    (s) =>
+    (s, i) =>
       !isRemote(s) &&
       !unique.some(
-        (o) =>
-          fame(o) > fame(s) &&
+        (o, j) =>
           o.category === s.category &&
-          kmBetween(o, s) < (/^Reserva/.test(s.name) ? 60 : wide(s) ? 20 : 1) &&
+          // Two unknown places with one name may well be two places, unless they are neighbors.
+          (known(o) > known(s)
+            ? kmBetween(o, s) < (/^Reserva/.test(s.name) ? 60 : wide(s) ? 20 : 1)
+            : known(o) === known(s) && j < i && kmBetween(o, s) < 4) &&
           samePlace(o.name, s.name),
       ),
   )
@@ -369,10 +372,10 @@ if (import.meta.main) {
   bans.push(...doors)
   console.log(`${doors.length} ways around a booth closed`)
 
-  const known = new Set(places.map((s) => s.key))
+  const keys = new Set(places.map((s) => s.key))
   const lost = [edits.DESCRIPTIONS, edits.NAMES, edits.CATEGORIES, edits.BY_BOAT]
     .flatMap(Object.keys)
-    .filter((key) => !known.has(key))
+    .filter((key) => !keys.has(key))
   if (lost.length) console.warn(`corrections for places that are not there: ${lost.join()}`)
 
   const result: Attachments = { plazas, tariffs, bans, towns, sites: places }

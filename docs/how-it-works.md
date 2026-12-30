@@ -92,10 +92,10 @@ so the search does not even know that they exist.
 ## 4. Drawing half a million pieces
 
 The map draws the roads itself, with one [WebGL layer](../src/map/roads-layer.ts) on top of MapLibre.
-Every straight piece of road is one instance of a rectangle: 551,260 of them.
+Every straight piece of road is one instance of a rectangle: 551,255 of them.
 
 - From far away it draws a second copy without the bends that are smaller than a pixel, which leaves
-  212,145 pieces.
+  212,144 pieces.
 - Up close it skips what is off screen. The Hilbert order pays off again here: consecutive pieces are
   neighbors, so a box around each block of 1,024 is enough to tell.
 

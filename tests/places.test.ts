@@ -65,6 +65,7 @@ describe('names', () => {
     expect(samePlace('Volcán Nevado de Colima', 'Nevado de Colima')).toBe(true)
     expect(samePlace('Laguna de Bacalar', 'Lago de Bacalar')).toBe(true)
     expect(samePlace('Nevado de Colima', 'Volcán de Colima')).toBe(false)
+    expect(samePlace('Tohcok', 'Toh Cok')).toBe(true)
   })
   it('fixes the names the catalogs get wrong', () => {
     expect(tidyName('Zona Arqueológica de Chichén ltzá')).toBe('Chichén Itzá')
@@ -218,6 +219,10 @@ describe('towns', () => {
     expect(findTowns(towns, 'zzz')).toEqual([])
     expect(findTowns(towns, 'constructor')).toEqual([])
     expect(findTowns(towns, 'leon guanajuato zzz')).toEqual([])
+  })
+  it('forgives a typo', () => {
+    expect(findTowns(towns, 'meridda').map((t) => t.name)).toEqual(['Mérida'])
+    expect(findTowns(towns, 'nuevo lion').map((t) => t.name)).toEqual(['Nuevo León'])
   })
   it('finds the nearest one', () => {
     expect(nearestTown(towns, -89, 20.5).name).toBe('Mérida')

@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { findTowns, type Town } from '../src/data/load.ts'
-import { CATEGORIES } from '../src/data/places.ts'
+import { kmBetween } from '../src/data/geo.ts'
+import { CATEGORIES, type Category } from '../src/data/places.ts'
+import { suggest } from '../src/data/suggest.ts'
 import { Tolls } from '../src/engine/graph.ts'
-import { decodeNetwork, landmasses, toGraph } from '../src/engine/network.ts'
+import { decodeNetwork, FERRY, landmasses, toGraph } from '../src/engine/network.ts'
 import { waysTo } from '../src/engine/routes.ts'
 import { arrivals, search } from '../src/engine/search.ts'
 
@@ -56,6 +58,23 @@ describe('places', () => {
       )
     }
   })
+  it('are not on the list twice', () => {
+    const plain = (name: string) =>
+      name
+        .normalize('NFD')
+        .replace(/[^a-z]/gi, '')
+        .toLowerCase()
+    const twice = sites.filter((a, i) =>
+      sites.some(
+        (b, j) =>
+          j < i &&
+          a[2] === b[2] &&
+          plain(a[1]) === plain(b[1]) &&
+          kmBetween({ lon: a[4], lat: a[5] }, { lon: b[4], lat: b[5] }) < 3,
+      ),
+    )
+    expect(twice.map((s) => s[1])).toEqual([])
+  })
   it('have a name, a kind and an id of their own', () => {
     expect(new Set(sites.map((s) => s[0])).size).toBe(sites.length)
     for (const [id, name, category] of sites) {
@@ -95,6 +114,13 @@ describe('the search box', () => {
     ['la paz bcs', '030030001'],
     ['playa del carmen', '230080001'],
     ['merida', '310500001'],
+    ['qro', '220140001'],
+    ['gdl', '140390001'],
+    ['mty', '190390001'],
+    ['leon gto', '110200001'],
+    ['pto vallarta', '140670001'],
+    ['toluca edo. mex.', '151060001'],
+    ['monterey', '190390001'],
   ])('understands %s', (typed, key) => {
     expect(findTowns(all, typed)[0]?.key).toBe(key)
   })
@@ -113,8 +139,8 @@ describe('the road network', () => {
       fuelPerMeter,
       minSaving: 3,
     })
-  const from = (key: string) =>
-    arrivals(drive(key), network.nodeCount, 2500, fuelPerMeter, graph.alias).time
+  const from = (key: string, money = 2500) =>
+    arrivals(drive(key), network.nodeCount, money, fuelPerMeter, graph.alias).time
   it('takes from Mexico City as long as anyone would expect', () => {
     const time = from('090150001')
     const hours = (key: string) => time[town(key)[2]] / 36000
@@ -134,6 +160,41 @@ describe('the road network', () => {
     // The only lane allowed to turn is slower than the one next to it, and was dropped once.
     const katanchel = sites.find((s) => s[0] === 'i3424')!
     expect(from('310500001')[katanchel[3]] / 600).toBeLessThan(35)
+  })
+  it('crosses to Cozumel in about an hour', () => {
+    const boat =
+      network.time[
+        network.flags.findIndex((flag, i) => (flag & FERRY) !== 0 && network.meters[i] > 15_000)
+      ]
+    expect(boat / 600).toBeGreaterThan(50)
+    expect(boat / 600).toBeLessThan(80)
+  })
+  it('suggests first what people go to see', () => {
+    const places = sites.map(([id, name, category, node, lon, lat, fame, beyond = 0, boat]) => ({
+      id,
+      name,
+      category: category as Category,
+      node,
+      lon,
+      lat,
+      fame,
+      beyond,
+      boat: Boolean(boat),
+    }))
+    const page = (key: string, hours: number, length: number) => {
+      const time = from(key, 750)
+      const minutes = Float32Array.from(places, (s) =>
+        s.id === `t${key}` ? Infinity : time[s.node] / 600,
+      )
+      return suggest(places, minutes, hours * 60, () => undefined)
+        .slice(0, length)
+        .map((i) => places[i].name)
+    }
+    expect(page('090150001', 3, 10)).toContain('Teotihuacán')
+    expect(page('140390001', 4, 5)).toContain('Tequila')
+    expect(page('200670001', 4, 10)).toEqual(expect.arrayContaining(['Monte Albán', 'Mitla']))
+    expect(page('160530001', 4, 10)).toContain('Pátzcuaro') // From Morelia
+    expect(page('010010001', 3, 15)).toContain('Zacatecas') // From Aguascalientes
   })
   it('knows that Cozumel and La Paz are across the water', () => {
     const land = landmasses(network)

@@ -174,6 +174,18 @@ const SHORT = new Map(
   slp: 'san luis potosi',
   qroo: 'quintana roo',
   edomex: 'estado de mexico',
+  edo: 'estado',
+  gto: 'guanajuato',
+  qro: 'queretaro',
+  ags: 'aguascalientes',
+  hgo: 'hidalgo',
+  gro: 'guerrero',
+  dgo: 'durango',
+  tamps: 'tamaulipas',
+  pto: 'puerto',
+  gdl: 'guadalajara',
+  mty: 'monterrey',
+  tj: 'tijuana',
 }),
 )
 const CAPITAL = /^(cdmx|d\.?f\.?|mexico d\.?f\.?|mexico city|distrito federal)$/
@@ -190,7 +202,7 @@ function readings(typed: string): string[][] {
 export function findTowns(towns: Town[], typed: string, limit = 8): Town[] {
   if (!typed.trim()) return [...towns].sort((a, b) => b.people - a.people).slice(0, limit)
   const queries = readings(typed)
-  return towns
+  const found = towns
     .map((town) => {
       const name = fold(town.name)
       const inName = name.split(/[\s,()-]+/)
@@ -209,6 +221,30 @@ export function findTowns(towns: Town[], typed: string, limit = 8): Town[] {
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((t) => t.town)
+  return found.length ? found : similarTowns(towns, fold(typed.trim())).slice(0, limit)
+}
+
+/** Towns one or two letters away from what was typed: monterey, teposotlan. */
+function similarTowns(towns: Town[], typed: string): Town[] {
+  if (typed.length < 5) return []
+  const allowed = typed.length < 8 ? 1 : 2
+  return towns
+    .map((town) => ({ town, mistakes: distance(typed, fold(town.name)) }))
+    .filter((t) => t.mistakes <= allowed)
+    .sort((a, b) => a.mistakes - b.mistakes || b.town.people - a.town.people)
+    .map((t) => t.town)
+}
+
+/** Letters to add, drop or change to turn one word into the other (Levenshtein). */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    row = next
+  }
+  return row[b.length]
 }
 
 export function nearestTown(towns: Town[], lon: number, lat: number): Town {

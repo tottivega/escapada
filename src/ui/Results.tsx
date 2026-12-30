@@ -10,6 +10,8 @@ interface Props {
   hidden: boolean
   /** Two people are looking for a place between them. */
   meeting: boolean
+  /** Both sliders are at the end, so asking for more makes no sense. */
+  atMost: boolean
   t: Text
   language: Language
   sites: Site[]
@@ -61,8 +63,12 @@ export function Results(p: Props) {
           {p.order.length
             ? (p.meeting ? t.withinBoth : t.within)(number(p.order.length))
             : p.meeting
-              ? t.nothingBoth
-              : t.nothing}
+              ? p.atMost
+                ? t.nothingBothEver
+                : t.nothingBoth
+              : p.atMost
+                ? t.nothingEver
+                : t.nothing}
         </h2>
         {p.days.length > 0 && (
           <div className="days" role="group" aria-label={t.day}>

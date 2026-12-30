@@ -219,8 +219,7 @@ export function App() {
   // moved the map by hand keeps their view until they change the origin.
   useEffect(() => {
     if (!places || !origins.length || !minutes || chosen !== null) return
-    const frame = (force: boolean) =>
-      map.current?.showReach([...origins, ...order.map((i) => places.sites[i])], padding(), force)
+    const frame = (force: boolean) => map.current?.showReach(origins, padding(), force)
     if (frameNow.current) {
       frameNow.current = false
       frame(true)
@@ -229,7 +228,25 @@ export function App() {
     const timer = setTimeout(() => frame(false), 700)
     return () => clearTimeout(timer)
     // The origins alone must not frame: the times still belong to the previous one.
-  }, [places, minutes, order, chosen, padding])
+  }, [places, minutes, hours, chosen, padding])
+
+  // Turning the phone moves the panel, and with it the part of the map that is free.
+  useEffect(() => {
+    let width = innerWidth
+    let timer: number
+    const resized = () => {
+      // Phones also change the height all the time, when they hide the address bar.
+      if (innerWidth === width) return
+      width = innerWidth
+      clearTimeout(timer)
+      timer = window.setTimeout(() => map.current?.reframe(padding()), 250)
+    }
+    addEventListener('resize', resized)
+    return () => {
+      clearTimeout(timer)
+      removeEventListener('resize', resized)
+    }
+  }, [padding])
 
   useEffect(() => {
     if (!places) return
@@ -354,6 +371,7 @@ export function App() {
             <Results
               hidden={chosen !== null}
               meeting={origins.length > 1}
+              atMost={hours === MAX_HOURS && budget === MAX_BUDGET}
               t={t}
               language={language}
               sites={places.sites}

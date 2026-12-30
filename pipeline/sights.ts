@@ -107,7 +107,9 @@ export function similarName(a: string, b: string): number {
 export function samePlace(a: string, b: string): boolean {
   const bare = (name: string) =>
     name.replace(/^(parque nacional )?(volcán|laguna|lago)( de)? /i, '')
-  return similarName(bare(a), bare(b)) === 1
+  // Toh Cok, Tohcok
+  const letters = (name: string) => [...words(name)].join('')
+  return similarName(bare(a), bare(b)) === 1 || letters(bare(a)) === letters(bare(b))
 }
 
 /** Names the official lists get wrong. The first has a lowercase L where the I should be. */
