@@ -2,7 +2,7 @@ import { Tolls } from './graph.ts'
 import { decodeNetwork, landmasses, toGraph } from './network.ts'
 import { cutPieces, largest, timesAlong, type Cut } from './pieces.ts'
 import { MAX_BUDGET, MAX_HOURS, type Request, type Response } from './protocol.ts'
-import { TICKS_PER_MINUTE, waysTo, type World } from './routes.ts'
+import { passing, TICKS_PER_MINUTE, waysTo, type World } from './routes.ts'
 import { arrivals, search, UNREACHED, type Labels } from './search.ts'
 import { bestValue, HARDLY_LATER } from './value.ts'
 
@@ -106,10 +106,11 @@ function sendArrivals(budget: number, fresh: boolean) {
     const costOf = (i: number) => labels.toll[i] + labels.meters[i] * fuelPerMeter
     const spent = Float32Array.from(label, (i) => (i < 0 ? Infinity : costOf(i)))
     const metersLeft = spent.map((pesos) => (budget / 2 - pesos) / fuelPerMeter)
-    const reach = { minutes, metersLeft }
     // Roads light up as early as possible, but places show the route that people would take.
     const best = bestValue(labels, label, graph.alias, costOf, HARDLY_LATER * TICKS_PER_MINUTE)
     const toSites = Int32Array.from(siteNodes, (node) => best[node])
+    const entered = passing(graph, network.linkCount, labels, [...label, ...toSites])
+    const reach = { minutes, metersLeft, entered }
     return {
       near: timesAlong(near, network, reach, TICKS_PER_MINUTE),
       far: timesAlong(far, network, reach, TICKS_PER_MINUTE),

@@ -99,6 +99,11 @@ Every straight piece of road is one instance of a rectangle: 551,260 of them.
 - Up close it skips what is off screen. The Hilbert order pays off again here: consecutive pieces are
   neighbors, so a box around each block of 1,024 is enough to tell.
 
+Which roads are lit takes some care. The first driver to reach a junction may have spent everything on
+tolls, while another gets there later with money to go on. Lighting only what the first one can pay for
+left dark gaps on the way to towns that were in reach. So a road also lights up when any route that
+the map shows goes through it.
+
 ## 5. Which places are worth it
 
 INEGI lists sights and the culture ministry lists museums and ruins. Between them there are thousands

@@ -25,11 +25,20 @@ uniform mat4 matrix;
 uniform vec2 viewport;
 uniform float zoom;
 uniform float grow;
+uniform float limit;
+uniform float front;
+uniform bool lights;
 out float time;
 out float side;
 out float width;
 flat out float kind;
 void main() {
+  // Nothing to draw here: all of it is out of reach, or none of it is.
+  float reach = min(limit, front);
+  if (lights ? min(times.x, times.y) > reach : max(times.x, times.y) <= reach) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vec4 a = matrix * vec4(ends.xy, 0.0, 1.0);
   vec4 b = matrix * vec4(ends.zw, 0.0, 1.0);
@@ -58,6 +67,7 @@ uniform float limit;
 uniform float front;
 uniform float glow;
 uniform float quiet;
+uniform bool lights;
 uniform vec3 ramp[6];
 uniform vec3 unlit;
 out vec4 color;
@@ -69,7 +79,7 @@ vec3 shade(float t) {
 void main() {
   float edge = clamp(width - abs(side), 0.0, 1.0);
   bool lit = time <= min(limit, front);
-  if (!lit && glow > 0.0) discard;
+  if (lit != lights) discard;
   vec3 rgb = lit ? shade(time / 480.0) : unlit;
   float alpha = lit ? 1.0 : (kind > 0.5 ? 1.0 : quiet);
   if (lit) {
@@ -133,6 +143,7 @@ export class RoadsLayer implements CustomLayerInterface {
       'limit',
       'front',
       'glow',
+      'lights',
       'quiet',
       'ramp',
       'unlit',
@@ -219,7 +230,14 @@ export class RoadsLayer implements CustomLayerInterface {
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 
-    // Halo first, on major roads only, then the roads themselves.
+    // Roads out of reach go first. The two directions of a highway are so close that a dark one could
+    // cover the other.
+    gl.uniform1i(u.lights, 0)
+    gl.uniform1f(u.glow, 0)
+    gl.uniform1f(u.grow, ratio * 0.6)
+    for (const [from, to] of runs) this.draw(copy, from, to)
+    // Then the halo, on major roads only, and the lit roads on top.
+    gl.uniform1i(u.lights, 1)
     gl.uniform1f(u.glow, 0.2)
     gl.uniform1f(u.grow, 5 * ratio)
     for (const [from, to] of runs)

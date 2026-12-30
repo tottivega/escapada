@@ -95,6 +95,8 @@ function blocksOf(ends: Float32Array, count: number, majorCount: number) {
 export interface Reach {
   minutes: Float32Array
   metersLeft: Float32Array
+  /** When a route that somebody takes gets onto each road, by heading. See `passing`. */
+  entered: Uint32Array
 }
 
 /** Later than any limit. A road that nobody can afford stays dark. */
@@ -104,7 +106,7 @@ const NEVER = 1e6
 export function timesAlong(
   { link, span }: Cut,
   network: Network,
-  { minutes, metersLeft }: Reach,
+  { minutes, metersLeft, entered }: Reach,
   ticksPerMinute: number,
 ): Float32Array {
   const { a, b, flags, plaza, time } = network
@@ -125,7 +127,10 @@ export function timesAlong(
       !(flags[l] & ONE_WAY) && meters * left <= metersLeft[b[l]]
         ? minutes[b[l]] + across * left
         : NEVER
-    times[i] = Math.min(ahead, behind, NEVER)
+    // The first to arrive may have spent it all on tolls, while others come later with money to go on.
+    const onward = entered[l * 2] / ticksPerMinute + across * span[i]
+    const back = entered[l * 2 + 1] / ticksPerMinute + across * left
+    times[i] = Math.min(ahead, behind, onward, back, NEVER)
   }
   return times
 }

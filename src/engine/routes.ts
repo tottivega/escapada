@@ -1,6 +1,6 @@
 import { FERRY, UNPAVED, type Network, type RoutableGraph } from './network.ts'
 import type { RouteOption } from './protocol.ts'
-import { trace, type Labels } from './search.ts'
+import { trace, UNREACHED, type Labels } from './search.ts'
 import { worthShowing, type Way } from './value.ts'
 
 export const TICKS_PER_MINUTE = 600
@@ -74,6 +74,31 @@ function describe(
     plazas,
     path,
   }
+}
+
+/**
+ * When the routes that end at these labels get onto each road, by heading: twice the link, plus one
+ * against its direction. The earliest route counts.
+ */
+export function passing(
+  graph: RoutableGraph,
+  linkCount: number,
+  labels: Labels,
+  ends: Iterable<number>,
+): Uint32Array {
+  const entered = new Uint32Array(linkCount * 2).fill(UNREACHED)
+  const seen = new Uint8Array(labels.count)
+  for (const end of ends) {
+    // Routes share most of their way, so each one is followed only up to where another went.
+    for (let i = end; i >= 0 && !seen[i]; i = labels.parent[i]) {
+      seen[i] = 1
+      const from = labels.parent[i]
+      if (from < 0) break
+      const heading = headingBetween(graph, labels, from, i)
+      entered[heading] = Math.min(entered[heading], labels.time[from])
+    }
+  }
+  return entered
 }
 
 /** The road, and its direction, that took the route from one label to the next. */

@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { decodeNetwork, FERRY } from '../src/engine/network.ts'
+import { Tolls } from '../src/engine/graph.ts'
+import { decodeNetwork, FERRY, toGraph } from '../src/engine/network.ts'
 import { cutPieces, largest, timesAlong } from '../src/engine/pieces.ts'
+import { passing } from '../src/engine/routes.ts'
+import { arrivals, search, UNREACHED } from '../src/engine/search.ts'
 
 const file = new URL('../public/data/network.bin', import.meta.url)
 const network = decodeNetwork(gunzipSync(readFileSync(file)))
@@ -38,6 +41,7 @@ describe('lighting a road', () => {
     const reach = {
       minutes: new Float32Array(network.nodeCount).fill(Infinity),
       metersLeft: new Float32Array(network.nodeCount).fill(-Infinity),
+      entered: new Uint32Array(network.linkCount * 2).fill(UNREACHED),
     }
     reach.minutes[node] = 10
     reach.metersLeft[node] = metersLeft
@@ -68,4 +72,52 @@ describe('lighting a road', () => {
 it('waits for whoever arrives last', () => {
   const [ana, luis] = [Float32Array.of(10, 50, 30), Float32Array.of(20, 40, Infinity)]
   expect([...largest([ana, luis])]).toEqual([20, 50, Infinity])
+})
+
+it('lights the whole way to every town, not only the part that the fastest driver can pay', () => {
+  const json = (name: string) =>
+    JSON.parse(readFileSync(new URL(`../public/data/${name}`, import.meta.url), 'utf8'))
+  const graph = toGraph(network)
+  const tariffs: [number, number, number][] = json('tolls.json').tariffs
+  const tolls = new Tolls(tariffs.map(([plaza, entry, car]) => ({ plaza, entry, car })))
+  const towns: [string, string, number][] = json('towns.json').towns
+  const [, , monterrey] = towns.find(([key]) => key === '190390001')!
+  const fuelPerMeter = 24 / 13_000
+  const money = 750
+  const labels = search(graph, tolls, [{ node: monterrey, time: 0, meters: 0 }], {
+    maxTime: 4 * 36_000,
+    maxMoney: money,
+    fuelPerMeter,
+    minSaving: 3,
+  })
+  const { time, label } = arrivals(labels, network.nodeCount, money, fuelPerMeter, graph.alias)
+  const spent = (i: number) => labels.toll[i] + labels.meters[i] * fuelPerMeter
+  const times = timesAlong(
+    near,
+    network,
+    {
+      minutes: Float32Array.from(time, (t) => (t === UNREACHED ? Infinity : t / 600)),
+      metersLeft: Float32Array.from(label, (i) =>
+        i < 0 ? -Infinity : (money - spent(i)) / fuelPerMeter,
+      ),
+      entered: passing(graph, network.linkCount, labels, label),
+    },
+    600,
+  )
+  // Lit pieces join both ends of a road. Spreading over them from Monterrey must reach every town.
+  const litWhole = new Uint8Array(network.linkCount).fill(1)
+  near.link.forEach((l, i) => {
+    if (Math.max(times[i * 2], times[i * 2 + 1]) > 240) litWhole[l] = 0
+  })
+  const next: number[][] = Array.from({ length: network.nodeCount }, () => [])
+  litWhole.forEach((lit, l) => {
+    if (!lit) return
+    next[network.a[l]].push(network.b[l])
+    next[network.b[l]].push(network.a[l])
+  })
+  const seen = new Set([monterrey])
+  for (const node of seen) for (const other of next[node]) seen.add(other)
+  const reached = towns.filter(([, , node]) => label[node] >= 0)
+  expect(reached.length).toBeGreaterThan(100)
+  expect(reached.filter(([, , node]) => !seen.has(node)).map(([, name]) => name)).toEqual([])
 })
