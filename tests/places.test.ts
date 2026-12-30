@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categorize, sameName, similarName, tidyName } from '../pipeline/sights.ts'
+import { categorize, sameName, samePlace, similarName, tidyName } from '../pipeline/sights.ts'
 import { compactForecast } from '../api/weather.ts'
 import { niceness, type DayForecast } from '../src/data/forecast.ts'
 import { findTowns, nearestTown, type Site, type Town } from '../src/data/load.ts'
@@ -47,6 +47,11 @@ describe('names', () => {
   it('keeps different places apart', () => {
     expect(similarName('Catedral de Puebla', 'Catedral de Mérida')).toBe(0)
     expect(similarName('Museo', 'Museo de Arte Moderno')).toBe(0)
+  })
+  it('knows a place by its other name, but not its neighbor', () => {
+    expect(samePlace('Volcán Nevado de Colima', 'Nevado de Colima')).toBe(true)
+    expect(samePlace('Laguna de Bacalar', 'Lago de Bacalar')).toBe(true)
+    expect(samePlace('Nevado de Colima', 'Volcán de Colima')).toBe(false)
   })
   it('fixes the names the catalogs get wrong', () => {
     expect(tidyName('Zona Arqueológica de Chichén ltzá')).toBe('Chichén Itzá')
@@ -114,8 +119,17 @@ describe('suggestions', () => {
     const sky = (i: number) => (i === 0 ? { ...clear, rain: 95 } : clear)
     expect(suggest(sites, new Float32Array([90, 90]), 120, sky)).toEqual([1, 0])
   })
+  it('does not fill the list with one spot', () => {
+    const sites = [site('ruins', 60), site('water', 30), site('water', 5, { lat: 21 })]
+    expect(suggest(sites, new Float32Array(3).fill(90), 120, sunny)).toEqual([0, 2, 1])
+  })
   it('takes turns between kinds', () => {
-    const sites = [...Array(6).fill(site('ruins', 60)), site('beach', 20), site('nature', 20)]
+    const apart = (kind: Category, fame: number, i: number) => site(kind, fame, { lat: 20 + i })
+    const sites = [
+      ...Array.from({ length: 6 }, (_, i) => apart('ruins', 60, i)),
+      apart('beach', 20, 6),
+      apart('nature', 20, 7),
+    ]
     const top = suggest(sites, new Float32Array(8).fill(90), 120, sunny).slice(0, 5)
     expect(new Set(top.map((i) => sites[i].category)).size).toBe(3)
   })

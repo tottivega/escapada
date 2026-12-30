@@ -104,6 +104,13 @@ export function similarName(a: string, b: string): number {
   return shared / Math.max(x.size, y.size)
 }
 
+/** Whether two sights of the same kind are one place that two catalogs name a little differently. */
+export function samePlace(a: string, b: string): boolean {
+  const bare = (name: string) =>
+    name.replace(/^(parque nacional )?(volcán|laguna|lago)( de)? /i, '')
+  return similarName(bare(a), bare(b)) === 1
+}
+
 /** Names the official lists get wrong. The first has a lowercase L where the I should be. */
 const CORRECTIONS: Record<string, string> = {
   'Chichén ltzá': 'Chichén Itzá',

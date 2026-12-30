@@ -65,9 +65,21 @@ export function suggest(
   })
   for (const list of byKind.values()) list.sort((a, b) => b.score - a.score)
   // Each next place of the same kind counts a little less.
-  return CATEGORIES.flatMap((kind) =>
+  const ranked = CATEGORIES.flatMap((kind) =>
     (byKind.get(kind) ?? []).map(({ index, score }, i) => ({ index, score: score * 0.86 ** i })),
-  )
-    .sort((a, b) => b.score - a.score)
-    .map(({ index }) => index)
+  ).sort((a, b) => b.score - a.score)
+  // A temple inside a ruin that is already on the list is not another trip.
+  const trips: Site[] = []
+  for (const place of ranked) {
+    const site = sites[place.index]
+    if (trips.some((t) => kmBetween(t, site) < SAME_TRIP_KM)) place.score *= 0.4
+    else if (trips.length < MOST_TRIPS) trips.push(site)
+  }
+  return ranked.sort((a, b) => b.score - a.score).map(({ index }) => index)
 }
+
+const SAME_TRIP_KM = 4
+/** Only the top of the list has to be varied, and looking further down takes longer. */
+const MOST_TRIPS = 60
+
+const kmBetween = (a: Site, b: Site) => Math.hypot((a.lon - b.lon) * 105, (a.lat - b.lat) * 111)

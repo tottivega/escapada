@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { CACHE } from './columns.ts'
 import { readGeometry } from './gpkg.ts'
 import { loadRoads } from './network.ts'
-import { categorize, sameName, tidyName } from './sights.ts'
+import { categorize, sameName, samePlace, tidyName } from './sights.ts'
 import { findStories, type Story } from './stories.ts'
 import type { Category } from '../src/data/places.ts'
 
@@ -230,8 +230,24 @@ if (import.meta.main) {
   }
   console.log(`${stories.filter(Boolean).length} stories, ${missing.length} famous places missing`)
 
+  // The same volcano comes from INEGI, from its national park and from Wikidata, kilometers apart,
+  // because nobody agrees on where a volcano is. The famous entry stays.
+  const fame = (s: Site) => s.story?.fame ?? 0
+  const wide = (s: Site) => ['nature', 'water', 'ruins'].includes(s.category)
+  const places = unique.filter(
+    (s) =>
+      !unique.some(
+        (o) =>
+          fame(o) > fame(s) &&
+          o.category === s.category &&
+          near(o, s, wide(s) ? 15 : 1) &&
+          samePlace(o.name, s.name),
+      ),
+  )
+  console.log(`${unique.length - places.length} places were there twice`)
+
   const tally: Record<string, number> = {}
-  for (const s of unique) tally[s.category] = (tally[s.category] ?? 0) + 1
+  for (const s of places) tally[s.category] = (tally[s.category] ?? 0) + 1
   console.log(tally)
 
   function pick({ id, name, node, lon, lat }: Spot): Spot {
@@ -258,12 +274,12 @@ if (import.meta.main) {
     return -1
   }
 
-  const result: Attachments = { plazas, tariffs, bans, towns, sites: unique }
+  const result: Attachments = { plazas, tariffs, bans, towns, sites: places }
   writeFileSync(new URL('attachments.json', CACHE), JSON.stringify(result))
   console.log({
     tariffs: tariffs.length,
     bans: bans.length,
     towns: towns.length,
-    sites: unique.length,
+    sites: places.length,
   })
 }
