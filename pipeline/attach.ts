@@ -8,6 +8,7 @@ import { CACHE } from './columns.ts'
 import { readGeometry } from './gpkg.ts'
 import { loadRoads } from './network.ts'
 import { categorize, sameName, tidyName } from './sights.ts'
+import { findStories, type Story } from './stories.ts'
 import type { Category } from '../src/data/places.ts'
 
 export interface Plaza {
@@ -40,8 +41,9 @@ export interface Town extends Spot {
 }
 export interface Site extends Spot {
   category: Category
-  /** `id` belongs to this catalog. */
-  source: 'inegi' | 'sic'
+  /** Unique across catalogs: a letter for the catalog, then its id there. */
+  key: string
+  story?: Story
 }
 export interface Attachments {
   plazas: Plaza[]
@@ -162,7 +164,7 @@ if (import.meta.main) {
   ).flatMap((s: any) => {
     const category = categorize(s.class, s.sub, s.name)
     if (!category) return []
-    return [{ ...pick(s), name: tidyName(s.name), category, source: 'inegi' as const }]
+    return [{ ...pick(s), name: tidyName(s.name), category, key: `i${s.id}` }]
   })
 
   // The culture ministry knows many more museums and links to a page about each. Where both lists
@@ -185,7 +187,7 @@ if (import.meta.main) {
           lon,
           lat,
           category,
-          source: 'sic' as const,
+          key: `${table[0]}${row[`${table}_id`]}`,
         },
       ]
     })
@@ -212,6 +214,22 @@ if (import.meta.main) {
         (o, j) => j < i && o.category === s.category && near(o, s, 2) && o.name === s.name,
       ),
   )
+  const { stories, missing } = findStories(unique)
+  unique.forEach((site, i) => (site.story = stories[i]))
+  for (const place of missing) {
+    // The middle of a canyon, a lake or an island is far from any road.
+    const wide = ['nature', 'water', 'beach'].includes(place.category)
+    const road = nearestRoad(place.lon, place.lat, wide ? 0.06 : 0.02)
+    if (road < 0) continue
+    unique.push({
+      ...place,
+      id: 0,
+      key: place.id.toLowerCase(),
+      node: nodeFor(road, place.lon, place.lat),
+    })
+  }
+  console.log(`${stories.filter(Boolean).length} stories, ${missing.length} famous places missing`)
+
   const tally: Record<string, number> = {}
   for (const s of unique) tally[s.category] = (tally[s.category] ?? 0) + 1
   console.log(tally)
@@ -220,8 +238,8 @@ if (import.meta.main) {
     return { id, name, node, lon, lat }
   }
 
-  function nearestRoad(lon: number, lat: number): number {
-    for (const reach of [0.001, 0.005, 0.02]) {
+  function nearestRoad(lon: number, lat: number, farthest = 0.02): number {
+    for (const reach of [0.001, 0.005, farthest]) {
       let best = Infinity
       let found = -1
       for (const { id } of nearby.all(lon + reach, lon - reach, lat + reach, lat - reach) as {

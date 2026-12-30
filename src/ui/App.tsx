@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { TownForecast } from '../data/forecast.ts'
-import { loadForecast, loadPlaces, type Site, type Town } from '../data/load.ts'
+import {
+  loadForecast,
+  loadPlaces,
+  loadStories,
+  type Site,
+  type Stories,
+  type Town,
+} from '../data/load.ts'
 import { CATEGORIES, type Category } from '../data/places.ts'
 import { matchForecast, suggest } from '../data/suggest.ts'
 import { Engine } from '../engine/client.ts'
@@ -23,6 +30,7 @@ export function App() {
   const t = TEXT[language]
 
   const [places, setPlaces] = useState<Places | null>(null)
+  const [stories, setStories] = useState<Stories | null>(null)
   const [ready, setReady] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [origin, setOrigin] = useState<Town | null>(null)
@@ -84,6 +92,10 @@ export function App() {
       }
     }
     start().catch((error) => setFailure(String(error)))
+    // The map is useful without photos, so nothing waits for them.
+    loadStories()
+      .then(setStories)
+      .catch(() => {})
     loadForecast()
       .then(setForecast)
       .catch(() => setForecast('down'))
@@ -240,6 +252,7 @@ export function App() {
             t={t}
             language={language}
             site={places.sites[chosen]}
+            story={stories?.get(places.sites[chosen].id)}
             origin={origin!}
             options={options}
             selected={option}
@@ -257,6 +270,7 @@ export function App() {
             t={t}
             language={language}
             sites={places.sites}
+            stories={stories}
             order={shown}
             minutes={minutes}
             kinds={kinds}

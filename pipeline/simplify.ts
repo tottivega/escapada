@@ -1,8 +1,11 @@
 /**
- * Step 4. Turns the roads that matter into the network the browser loads: joins everything between
+ * Step 5. Turns the roads that matter into the network the browser loads: joins everything between
  * two junctions into one link, straightens bends too small to see, and packs the result.
  */
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { CACHE } from './columns.ts'
+import type { Credits } from './credits.ts'
 import { gzipSync } from 'node:zlib'
 import {
   decodeNetwork,
@@ -393,14 +396,16 @@ save('towns.json', nameTowns(towns))
 save(
   'sites.json',
   sites.map((s) => [
-    `${s.source === 'sic' ? 's' : 'i'}${s.id}`,
+    s.key,
     s.name,
     s.category,
     numberOf.get(s.node),
     round(s.lon),
     round(s.lat),
+    s.story?.fame ?? 0,
   ]),
 )
+save('stories.json', tellStories())
 console.log({
   nodes: network.nodeCount,
   links: network.linkCount,
@@ -459,4 +464,21 @@ function nameTowns(list: typeof towns) {
 function shortState(name: string): string {
   if (name === 'México') return 'Estado de México'
   return name.replace(/ de (Zaragoza|Ocampo|Ignacio de la Llave)$/, '')
+}
+
+/** Photos, credits and words, by site. The page loads them after the map. */
+function tellStories() {
+  const credits: Credits = JSON.parse(readFileSync(new URL('credits.json', CACHE), 'utf8'))
+  return Object.fromEntries(
+    sites.flatMap(({ key, story }) => {
+      if (!story) return []
+      const { photo, es, en, article } = story
+      const credit = /\.(jpe?g|png)$/i.test(photo) ? credits[photo] : null
+      // Commons files each photo under the start of its name's MD5.
+      const file = photo.replaceAll(' ', '_')
+      const folder = createHash('md5').update(file).digest('hex').slice(0, 2)
+      const picture = credit ? [file, folder, credit.author, credit.license] : null
+      return [[key, [picture, es ?? '', en ?? '', article ?? '']]]
+    }),
+  )
 }

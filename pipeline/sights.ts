@@ -66,7 +66,7 @@ export function categorize(kind: string, subkind: string, name: string): Categor
 }
 
 const FILLER = new Set(
-  'de del la el los las y en museo zona arqueologica sitio casa centro regional comunitario'.split(
+  'de del la el los las y en museo zona arqueologica sitio casa centro isla reserva biosfera parque nacional regional comunitario'.split(
     ' ',
   ),
 )
@@ -78,7 +78,9 @@ const words = (name: string) =>
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .split(/[^a-z0-9]+/)
-      .filter((w) => w.length > 1 && !FILLER.has(w)),
+      .filter((w) => w.length > 1 && !FILLER.has(w))
+      // Barranca del Cobre, Barrancas del Cobre
+      .map((w) => (w.length > 4 ? w.replace(/s$/, '') : w)),
   )
 
 /** Whether two names likely mean the same place. Only meant for places already close together. */
@@ -90,11 +92,33 @@ export function sameName(a: string, b: string): boolean {
   return shared / Math.min(x.size, y.size) >= 0.5
 }
 
+/**
+ * 0 to 1, how alike two names are. Stricter than sameName: every word of the shorter name must be in
+ * the longer one, so that Museo de Guanajuato does not become the city of Guanajuato's cathedral.
+ */
+export function similarName(a: string, b: string): number {
+  const x = words(a)
+  const y = words(b)
+  const shared = [...x].filter((w) => y.has(w)).length
+  if (!shared || shared < Math.min(x.size, y.size)) return 0
+  return shared / Math.max(x.size, y.size)
+}
+
+/** Names the official lists get wrong. The first has a lowercase L where the I should be. */
+const CORRECTIONS: Record<string, string> = {
+  'Chichén ltzá': 'Chichén Itzá',
+  'El Tajin': 'El Tajín',
+  'Sian Kan': "Sian Ka'an",
+}
+
 /** Names come with the category in front ("Pueblo Mágico Tepoztlán") and some in capitals. */
 export function tidyName(name: string): string {
   const short = name
-    .replace(/^(pueblo mágico( de)?|zona arqueológica( de)?|área natural protegida) /i, '')
+    .replace(
+      /^(pueblo mágico( de)?|pueblo con encanto( de)?|zona arqueológica( de)?|área natural protegida) /i,
+      '',
+    )
     .replace(/\s+/g, ' ')
     .trim()
-  return short.charAt(0).toUpperCase() + short.slice(1)
+  return CORRECTIONS[short] ?? short.charAt(0).toUpperCase() + short.slice(1)
 }

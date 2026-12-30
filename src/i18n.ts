@@ -39,7 +39,8 @@ const es = {
   sky: (words: string) => words.toLowerCase(),
   noWeather: 'El Servicio Meteorológico no responde. Los lugares se muestran sin clima.',
   directions: 'Abrir en Google Maps',
-  ficha: 'Ficha del lugar',
+  ficha: 'Horarios y contacto',
+  photo: (author: string) => `Foto de ${author}`,
   share: 'Copiar enlace',
   copied: 'Enlace copiado',
   car: 'Mi coche',
@@ -48,7 +49,7 @@ const es = {
   caveat:
     'Los tiempos son sin tráfico, clima ni paradas, y las casetas pueden haber cambiado. El mapa no sabe qué tramos son peligrosos: pregunta antes de salir.',
   sources:
-    'Carreteras y casetas: INEGI, Red Nacional de Caminos 2026. Museos y zonas: SIC. Clima: SMN.',
+    'Carreteras y casetas: INEGI, Red Nacional de Caminos 2026. Museos y zonas: SIC. Clima: SMN. Fotos: Wikimedia Commons.',
   status: '¿Funcionan los servicios públicos?',
   code: 'Código',
   failed: 'No se pudo cargar el mapa.',
@@ -114,7 +115,8 @@ const en: typeof es = {
   sky: (words) => SKIES[words] ?? words.toLowerCase(),
   noWeather: 'The national weather service is not answering. Places are shown without weather.',
   directions: 'Open in Google Maps',
-  ficha: 'About this place',
+  ficha: 'Hours and contact',
+  photo: (author) => `Photo by ${author}`,
   share: 'Copy link',
   copied: 'Link copied',
   car: 'My car',
@@ -123,7 +125,7 @@ const en: typeof es = {
   caveat:
     'Times ignore traffic, weather and stops, and tolls may have changed. The map does not know which roads are dangerous: ask before you go.',
   sources:
-    'Roads and tolls: INEGI, Red Nacional de Caminos 2026. Museums and ruins: SIC. Weather: SMN.',
+    'Roads and tolls: INEGI, Red Nacional de Caminos 2026. Museums and ruins: SIC. Weather: SMN. Photos: Wikimedia Commons.',
   status: 'Are the public services up?',
   code: 'Code',
   failed: 'The map could not load.',

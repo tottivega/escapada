@@ -13,7 +13,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
-    "check": "npm run typecheck && npm test && prettier --check ."
+    "check": "npm run typecheck && npm test && prettier --check .",
+    "data": "node pipeline/fetch.ts && node pipeline/extract.ts && node pipeline/attach.ts && node pipeline/usage.ts && node pipeline/credits.ts && node --max-old-space-size=8000 pipeline/simplify.ts && node pipeline/states.ts",
+    "data:check": "node pipeline/check.ts"
   },
   "prettier": {
     "semi": false,

@@ -23,6 +23,25 @@ export interface Site {
   node: number
   lon: number
   lat: number
+  /** Wikipedias with an article about it. */
+  fame: number
+}
+
+export interface Photo {
+  small: string
+  large: string
+  /** The page on Wikimedia Commons. */
+  page: string
+  author: string
+  license: string
+}
+
+export interface Story {
+  photo?: Photo
+  es: string
+  en: string
+  /** Article in the Spanish Wikipedia. */
+  article?: string
 }
 
 const BASE = import.meta.env.BASE_URL
@@ -40,7 +59,7 @@ export async function loadPlaces(): Promise<{ towns: Town[]; sites: Site[] }> {
       capitals: string[]
       towns: [string, string, number, number, number, number, string][]
     }>('data/towns.json'),
-    json<[string, string, Category, number, number, number][]>('data/sites.json'),
+    json<[string, string, Category, number, number, number, number][]>('data/sites.json'),
   ])
   const capitals = new Set(towns.capitals)
   return {
@@ -55,14 +74,54 @@ export async function loadPlaces(): Promise<{ towns: Town[]; sites: Site[] }> {
       capital: capitals.has(key),
       state: towns.states[key.slice(0, 2)],
     })),
-    sites: sites.map(([id, name, category, node, lon, lat]) => ({
+    sites: sites.map(([id, name, category, node, lon, lat, fame]) => ({
       id,
       name,
       category,
       node,
       lon,
       lat,
+      fame,
     })),
+  }
+}
+
+export type Stories = ReadonlyMap<string, Story>
+
+export async function loadStories(): Promise<Stories> {
+  type Packed = [
+    picture: [file: string, folder: string, author: string, license: string] | null,
+    es: string,
+    en: string,
+    article: string,
+  ]
+  const packed = await json<Record<string, Packed>>('data/stories.json')
+  return new Map(
+    Object.entries(packed).map(([id, [picture, es, en, article]]) => [
+      id,
+      {
+        photo: picture ? photoOf(...picture) : undefined,
+        es,
+        en,
+        article: article
+          ? `https://es.wikipedia.org/wiki/${encodeURIComponent(article.replaceAll(' ', '_'))}`
+          : undefined,
+      },
+    ]),
+  )
+}
+
+function photoOf(file: string, folder: string, author: string, license: string): Photo {
+  const name = encodeURIComponent(file)
+  // Commons only serves a few widths, and these are two of them.
+  const at = (width: number) =>
+    `https://upload.wikimedia.org/wikipedia/commons/thumb/${folder[0]}/${folder}/${name}/${width}px-${name}`
+  return {
+    small: at(250),
+    large: at(960),
+    page: `https://commons.wikimedia.org/wiki/File:${name}`,
+    author,
+    license,
   }
 }
 
@@ -82,9 +141,8 @@ export async function loadForecast(): Promise<TownForecast[]> {
 
 /** The page about a place in the culture ministry's catalog, if it came from there. */
 export function sicPage(site: Site): string | undefined {
-  if (!site.id.startsWith('s')) return undefined
-  const table = site.category === 'ruins' ? 'zona_arqueologica' : 'museo'
-  return `https://sic.cultura.gob.mx/ficha.php?table=${table}&table_id=${site.id.slice(1)}`
+  const table = { z: 'zona_arqueologica', m: 'museo' }[site.id[0]]
+  return table && `https://sic.cultura.gob.mx/ficha.php?table=${table}&table_id=${site.id.slice(1)}`
 }
 
 const fold = (s: string) =>

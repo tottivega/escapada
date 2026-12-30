@@ -1,5 +1,5 @@
 /**
- * Step 5. How much did simplifying cost?
+ * Step 7. How much did simplifying cost?
  *
  * Compares trips on the network the browser gets with the same trips on INEGI's full one. Two of the
  * four attitudes to money were not used to choose the roads, so those are a fair test.

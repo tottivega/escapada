@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { DayForecast } from '../data/forecast.ts'
-import type { Site } from '../data/load.ts'
+import type { Photo, Site, Stories } from '../data/load.ts'
 import type { Category } from '../data/places.ts'
 import { duration, number, type Language, type Text } from '../i18n.ts'
 import { Pictogram } from './icons.tsx'
@@ -9,6 +9,7 @@ interface Props {
   t: Text
   language: Language
   sites: Site[]
+  stories: Stories | null
   order: number[]
   minutes: Float32Array
   kinds: ReadonlySet<Category>
@@ -63,7 +64,7 @@ export function Results(p: Props) {
           return (
             <li key={site.id}>
               <button onClick={() => p.onChoose(i)}>
-                <Pictogram kind={site.category} />
+                <Thumbnail kind={site.category} photo={p.stories?.get(site.id)?.photo} />
                 <span className="name">
                   {site.name}
                   {sky && (
@@ -84,6 +85,19 @@ export function Results(p: Props) {
         </button>
       )}
     </section>
+  )
+}
+
+/** The photo with a small pictogram on it, or only the pictogram. */
+function Thumbnail({ kind, photo }: { kind: Category; photo?: Photo }) {
+  const [broken, setBroken] = useState(false)
+  return (
+    <span className="thumbnail">
+      {photo && !broken && (
+        <img src={photo.small} alt="" loading="lazy" onError={() => setBroken(true)} />
+      )}
+      <Pictogram kind={kind} />
+    </span>
   )
 }
 

@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest'
+import { categorize, sameName, similarName, tidyName } from '../pipeline/sights.ts'
+import { compactForecast, niceness, type DayForecast } from '../src/data/forecast.ts'
+import { findTowns, nearestTown, type Site, type Town } from '../src/data/load.ts'
+import type { Category } from '../src/data/places.ts'
+import { matchForecast, suggest } from '../src/data/suggest.ts'
+import { duration, pesos } from '../src/i18n.ts'
+
+const town = (name: string, people: number, more: Partial<Town> = {}): Town => ({
+  key: name,
+  name,
+  municipality: '',
+  state: 'Jalisco',
+  node: 0,
+  lon: -103,
+  lat: 20,
+  people,
+  capital: false,
+  ...more,
+})
+const site = (category: Category, fame = 0, more: Partial<Site> = {}): Site => ({
+  id: 'x',
+  name: 'x',
+  category,
+  node: 0,
+  lon: -103,
+  lat: 20,
+  fame,
+  ...more,
+})
+const clear: DayForecast = {
+  date: '2026-12-30',
+  min: 10,
+  max: 25,
+  rain: 0,
+  gust: 10,
+  sky: 'Despejado',
+}
+
+describe('names', () => {
+  it('ignores accents, plurals and words every place has', () => {
+    expect(similarName('Barrancas del Cobre', 'Barranca del Cobre')).toBe(1)
+    expect(similarName('Zona arqueológica de Palenque', 'PALENQUE')).toBe(1)
+    expect(sameName('Museo Regional de Cholula', 'Cholula')).toBe(true)
+  })
+  it('keeps different places apart', () => {
+    expect(similarName('Catedral de Puebla', 'Catedral de Mérida')).toBe(0)
+    expect(similarName('Museo', 'Museo de Arte Moderno')).toBe(0)
+  })
+  it('fixes the names the catalogs get wrong', () => {
+    expect(tidyName('Zona Arqueológica de Chichén ltzá')).toBe('Chichén Itzá')
+    expect(tidyName('Pueblo Mágico Tepoztlán')).toBe('Tepoztlán')
+  })
+  it('finds beaches among the football fields', () => {
+    expect(categorize('Lugar de Esparcimiento', '', 'Playa Balandra')).toBe('beach')
+    expect(categorize('Lugar de Esparcimiento', '', 'Campo Playa Azul')).toBeUndefined()
+  })
+})
+
+describe('forecast', () => {
+  const row = {
+    lat: '20.6',
+    lon: '-103.3',
+    ides: '14',
+    idmun: '39',
+    dloc: '20261231T00',
+    tmax: '24.6',
+    tmin: '9.2',
+    probprec: '10',
+    raf: '20',
+    desciel: 'Despejado',
+  }
+  it('groups days by town, in order', () => {
+    const [guadalajara] = compactForecast([row, { ...row, dloc: '20261230T00' }])
+    expect(guadalajara.days.map((d) => d.date)).toEqual(['2026-12-30', '2026-12-31'])
+    expect(guadalajara.days[0].max).toBe(25)
+  })
+  it('leaves out towns with missing numbers', () => {
+    expect(compactForecast([{ ...row, tmax: '' }])).toEqual([])
+    expect(compactForecast([{ ...row, lat: 'NA' }])).toEqual([])
+  })
+  it('prefers a dry mild day', () => {
+    expect(niceness(clear)).toBeCloseTo(1)
+    expect(niceness({ ...clear, rain: 90 })).toBeLessThan(0.5)
+    expect(niceness({ ...clear, max: 41 })).toBeLessThan(niceness(clear))
+  })
+  it('does not borrow the weather of a faraway town', () => {
+    const towns = [{ lat: 20.1, lon: -103, days: [clear] }]
+    expect([...matchForecast([site('town'), site('beach', 0, { lat: 25 })], towns)]).toEqual([
+      0, -1,
+    ])
+  })
+})
+
+describe('suggestions', () => {
+  const sunny = () => clear
+  it('leaves out what is too far', () => {
+    expect(
+      suggest([site('ruins'), site('ruins')], new Float32Array([50, 200]), 120, sunny),
+    ).toEqual([0])
+  })
+  it('puts famous places first', () => {
+    const order = suggest(
+      [site('ruins'), site('ruins', 80)],
+      new Float32Array([90, 90]),
+      120,
+      sunny,
+    )
+    expect(order).toEqual([1, 0])
+  })
+  it('prefers the dry side of the mountain', () => {
+    const sites = [site('nature', 5), site('nature', 5)]
+    const sky = (i: number) => (i === 0 ? { ...clear, rain: 95 } : clear)
+    expect(suggest(sites, new Float32Array([90, 90]), 120, sky)).toEqual([1, 0])
+  })
+  it('takes turns between kinds', () => {
+    const sites = [...Array(6).fill(site('ruins', 60)), site('beach', 20), site('nature', 20)]
+    const top = suggest(sites, new Float32Array(8).fill(90), 120, sunny).slice(0, 5)
+    expect(new Set(top.map((i) => sites[i].category)).size).toBe(3)
+  })
+})
+
+describe('towns', () => {
+  const towns = [
+    town('León', 1_700_000),
+    town('Nuevo León', 0),
+    town('Mérida', 990_000, { state: 'Yucatán', lon: -89.6, lat: 21 }),
+  ]
+  it('finds towns without accents, the big ones first', () => {
+    expect(findTowns(towns, 'leon').map((t) => t.name)).toEqual(['León', 'Nuevo León'])
+    expect(findTowns(towns, 'yuca')[0].name).toBe('Mérida')
+    expect(findTowns(towns, 'zzz')).toEqual([])
+  })
+  it('finds the nearest one', () => {
+    expect(nearestTown(towns, -89, 20.5).name).toBe('Mérida')
+  })
+})
+
+it('writes time and money the way people say them', () => {
+  expect(duration(42)).toBe('42 min')
+  expect(duration(118)).toBe('2 h')
+  expect(duration(127)).toBe('2 h 05')
+  expect(pesos(1234.4)).toBe('$1,234')
+  expect(pesos(-35)).toBe('−$35')
+})

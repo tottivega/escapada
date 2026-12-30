@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { TownForecast } from '../data/forecast.ts'
-import { sicPage, type Site, type Town } from '../data/load.ts'
+import { sicPage, type Site, type Story, type Town } from '../data/load.ts'
 import type { RouteOption } from '../engine/protocol.ts'
 import { duration, number, pesos, type Language, type Text } from '../i18n.ts'
 import { Pictogram } from './icons.tsx'
@@ -10,6 +10,7 @@ interface Props {
   t: Text
   language: Language
   site: Site
+  story?: Story
   origin: Town
   options: RouteOption[] | null
   selected: number
@@ -24,8 +25,11 @@ const roundTrip = (o: RouteOption) => 2 * (o.toll + o.fuel)
 export function Detail(p: Props) {
   const { t, site, options } = p
   const [copied, setCopied] = useState(false)
+  const [broken, setBroken] = useState('')
   const route = options?.[p.selected]
   const page = sicPage(site)
+  const photo = p.story?.photo
+  const about = p.language === 'es' ? p.story?.es : p.story?.en
   const dearest = options ? Math.max(...options.map(roundTrip)) : 1
 
   const label = (i: number) =>
@@ -46,6 +50,18 @@ export function Detail(p: Props) {
         <Pictogram kind={site.category} />
         {site.name}
       </h2>
+      {about && <p className="about">{about.charAt(0).toUpperCase() + about.slice(1)}</p>}
+      {photo && broken !== photo.large && (
+        <figure>
+          <img src={photo.large} alt={site.name} onError={() => setBroken(photo.large)} />
+          <figcaption>
+            <a href={photo.page} target="_blank" rel="noreferrer">
+              {t.photo(photo.author)}
+            </a>
+            , {photo.license}
+          </figcaption>
+        </figure>
+      )}
 
       {options && options.length > 0 && (
         <>
@@ -137,6 +153,11 @@ export function Detail(p: Props) {
         >
           {t.directions}
         </a>
+        {p.story?.article && (
+          <a href={p.story.article} target="_blank" rel="noreferrer">
+            Wikipedia
+          </a>
+        )}
         {page && (
           <a href={page} target="_blank" rel="noreferrer">
             {t.ficha}

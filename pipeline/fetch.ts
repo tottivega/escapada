@@ -10,9 +10,11 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream } from 'node:stream/web'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { WIKIDATA } from './wikidata.ts'
 
 const RAW = new URL('../data/raw/', import.meta.url)
 const PAUSE_MS = 2000
+const AGENT = 'road-map-builder/1.0'
 
 const INEGI = 'https://gaia.inegi.org.mx/wscatgeo/v2'
 const SIC = 'https://sic.cultura.gob.mx/opendata/d'
@@ -29,13 +31,14 @@ const files: [name: string, url: string][] = [
     `sic-${t}.json`,
     `${SIC}/0_${t}_directorio.json`,
   ]),
+  ...WIKIDATA,
 ]
 
 mkdirSync(RAW, { recursive: true })
 for (const [name, url] of files) {
   const target = new URL(name, RAW)
   if (existsSync(target)) continue
-  const response = await fetch(url)
+  const response = await fetch(url, { headers: { 'User-Agent': AGENT } })
   if (!response.ok || !response.body) {
     console.error(`${name}: ${url} answered ${response.status}. Stopping.`)
     process.exit(1)

@@ -5,8 +5,7 @@ const SMN = 'https://smn.conagua.gob.mx/tools/GUI/webservices/?method=1'
 
 /**
  * Visitors never reach SMN directly. The CDN keeps each answer for three hours in each region, so
- * SMN sees a handful of requests a day no matter how many people use the map. If SMN is down, the CDN goes on
- * serving the last good answer for a day.
+ * SMN sees a handful of requests a day no matter how many people use the map.
  */
 export async function GET(): Promise<Response> {
   try {
@@ -22,17 +21,17 @@ export async function GET(): Promise<Response> {
       {
         headers: {
           'Cache-Control': 'public, max-age=600',
-          'CDN-Cache-Control':
-            'public, s-maxage=10800, stale-while-revalidate=86400, stale-if-error=86400',
+          'CDN-Cache-Control': 'public, s-maxage=10800, stale-while-revalidate=86400',
         },
       },
     )
   } catch (error) {
     console.error('weather', error)
-    // Short cache on failure too: a broken service should not get a request per visitor.
+    // CDNs do not keep error responses, and a broken service should not get a request per visitor.
+    // So this is a normal answer with no towns, kept for five minutes. The page shows no weather.
     return Response.json(
-      { error: 'SMN is not answering' },
-      { status: 502, headers: { 'CDN-Cache-Control': 'public, s-maxage=300' } },
+      { fetchedAt: new Date().toISOString(), towns: [] },
+      { headers: { 'CDN-Cache-Control': 'public, s-maxage=300' } },
     )
   }
 }
