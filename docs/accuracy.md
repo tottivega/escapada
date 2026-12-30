@@ -68,4 +68,4 @@ What it costs, over 11,221 combinations of budget and sight from Mexico City, Gu
 - **The way back.** It is taken to cost the same as the way there. Around a few toll plazas that charge
   in one direction only, it does not.
 - **Your car.** Fuel is distance times what you set under "My car". Mountains drink more.
-- **Safety, closures and landslides.** No public source has them in usable form. Ask before you go.
+- **Safety, closures and landslides.** The map has no data about them. Ask before you go.
