@@ -87,10 +87,10 @@ export function Detail(p: Props) {
       )}
 
       <div className="actions">
-        {origins.map((from) => (
+        {origins.map((from, i) => (
           <a
             key={from.key}
-            href={`https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lon}&destination=${site.lat},${site.lon}&travelmode=driving`}
+            href={directions(from, site, p.options?.[i]?.[p.picked[i]])}
             target="_blank"
             rel="noreferrer"
           >
@@ -122,6 +122,18 @@ export function Detail(p: Props) {
   )
 }
 
+/** Google plans its own route, but it can be told to stay off the toll roads as well. */
+function directions(from: Town, to: Site, way?: RouteOption) {
+  const q = new URLSearchParams({
+    api: '1',
+    origin: `${from.lat},${from.lon}`,
+    destination: `${to.lat},${to.lon}`,
+    travelmode: 'driving',
+  })
+  if (way?.plazas.length === 0) q.set('avoid', 'tolls')
+  return `https://www.google.com/maps/dir/?${q}`
+}
+
 const roundTrip = (way: RouteOption) => 2 * (way.toll + way.fuel)
 
 interface TripProps {
@@ -141,7 +153,8 @@ function Trip({ t, title, ways, picked, onPick, budget, folded }: TripProps) {
   const label = (i: number) => {
     if (ways.length === 1) return t.only
     if (i === 0) return t.fastest
-    return i === ways.length - 1 ? t.cheapest : t.between
+    if (i === ways.length - 1) return t.cheapest
+    return ways[i].plazas.length ? t.between : t.noTolls
   }
   return (
     <>

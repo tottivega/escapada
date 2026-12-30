@@ -80,6 +80,11 @@ test('a place costs the same in the list and on its page, and back closes it', a
   await expect(way).toContainText(pesos)
   await expect(page.locator('.receipt .total')).toContainText(pesos)
   await expect(page).toHaveURL(/lugar=/)
+  // The free road stays free in Google Maps.
+  const maps = page.getByRole('link', { name: 'Google Maps' })
+  await page.locator('.ways button').last().click()
+  const free = await page.locator('.receipt').getByText('Sin casetas').isVisible()
+  await expect(maps).toHaveAttribute('href', free ? /avoid=tolls/ : /driving$/)
   await page.goBack()
   await expect(places(page).first()).toBeVisible()
   await expect(page).not.toHaveURL(/lugar=/)

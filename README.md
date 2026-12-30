@@ -8,7 +8,7 @@ everywhere you can drive to: tolls and gas included, there and back.
 Then it suggests where to go: ruins, beaches, magic towns, hot springs and museums, the famous ones
 first, wherever the weather is good that day.
 
-![The place page for a ruin: the fastest, cheapest and in-between ways to get there, with the bill](docs/media/place.webp)
+![The place page for a ruin: the fastest, cheapest and toll-free ways to get there, with the bill](docs/media/place.webp)
 
 And when two people live in different cities, it finds where to meet halfway:
 
