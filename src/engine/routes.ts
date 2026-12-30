@@ -84,20 +84,21 @@ export function passing(
   graph: RoutableGraph,
   linkCount: number,
   labels: Labels,
-  ends: Iterable<number>,
+  ...ends: Int32Array[]
 ): Uint32Array {
   const entered = new Uint32Array(linkCount * 2).fill(UNREACHED)
   const seen = new Uint8Array(labels.count)
-  for (const end of ends) {
-    // Routes share most of their way, so each one is followed only up to where another went.
-    for (let i = end; i >= 0 && !seen[i]; i = labels.parent[i]) {
-      seen[i] = 1
-      const from = labels.parent[i]
-      if (from < 0) break
-      const heading = headingBetween(graph, labels, from, i)
-      entered[heading] = Math.min(entered[heading], labels.time[from])
+  for (const list of ends)
+    for (let e = 0; e < list.length; e++) {
+      // Routes share most of their way, so each one is followed only up to where another went.
+      for (let i = list[e]; i >= 0 && !seen[i]; i = labels.parent[i]) {
+        seen[i] = 1
+        const from = labels.parent[i]
+        if (from < 0) break
+        const heading = headingBetween(graph, labels, from, i)
+        entered[heading] = Math.min(entered[heading], labels.time[from])
+      }
     }
-  }
   return entered
 }
 

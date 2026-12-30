@@ -217,25 +217,35 @@ export const UNREACHED = 0xffffffff
  * Earliest arrival at every junction without spending more than `money`. Labels are ordered by
  * time, so the first affordable one per junction is the answer: one pass, fast enough to run while
  * the user drags the budget slider. Returns label positions too, to trace the route behind each
- * arrival. `alias` maps search nodes to junctions (see toGraph).
+ * arrival, and in `best` the cheapest route that arrives at most `hardlyLater` after the first.
+ * `alias` maps search nodes to junctions (see toGraph).
  */
 export function arrivals(
-  labels: Labels,
+  { count, node, time, meters, toll }: Labels,
   nodeCount: number,
   money: number,
   fuelPerMeter: number,
   alias?: Uint32Array,
-): { time: Uint32Array; label: Int32Array } {
-  const time = new Uint32Array(nodeCount).fill(UNREACHED)
+  hardlyLater = 0,
+): { time: Uint32Array; label: Int32Array; best: Int32Array } {
+  const first = new Uint32Array(nodeCount).fill(UNREACHED)
   const label = new Int32Array(nodeCount).fill(NONE)
-  for (let i = 0; i < labels.count; i++) {
-    const node = alias ? alias[labels.node[i]] : labels.node[i]
-    if (label[node] !== NONE) continue
-    if (labels.toll[i] + labels.meters[i] * fuelPerMeter > money) continue
-    time[node] = labels.time[i]
-    label[node] = i
+  const best = new Int32Array(nodeCount).fill(NONE)
+  const lowest = new Float64Array(nodeCount)
+  for (let i = 0; i < count; i++) {
+    const at = alias ? alias[node[i]] : node[i]
+    const isFirst = label[at] === NONE
+    if (!isFirst && time[i] > first[at] + hardlyLater) continue
+    const cost = toll[i] + meters[i] * fuelPerMeter
+    if (cost > money || (!isFirst && cost >= lowest[at])) continue
+    if (isFirst) {
+      first[at] = time[i]
+      label[at] = i
+    }
+    best[at] = i
+    lowest[at] = cost
   }
-  return { time, label }
+  return { time: first, label, best }
 }
 
 /** Labels along the route that ends at `label`, origin first. */

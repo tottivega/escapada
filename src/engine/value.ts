@@ -1,6 +1,4 @@
 /** Decides which of the many routes to a place are worth offering, and which one to recommend. */
-import type { Labels } from './search.ts'
-
 /** Nobody pays more to arrive less than this much earlier. In minutes. */
 export const HARDLY_LATER = 5
 
@@ -12,28 +10,6 @@ export interface Way {
   minutes: number
   /** Pesos, one way. */
   cost: number
-}
-
-/**
- * For each junction, the cheapest route that arrives hardly later than the fastest affordable one.
- * `arrived` has the label of the fastest one, or -1, and labels are ordered by time.
- */
-export function bestValue(
-  labels: Labels,
-  arrived: Int32Array,
-  alias: Uint32Array,
-  costOf: (label: number) => number,
-  hardlyLater: number,
-): Int32Array {
-  const best = arrived.slice()
-  for (let i = 0; i < labels.count; i++) {
-    const node = alias[labels.node[i]]
-    const fastest = arrived[node]
-    if (fastest < 0 || i <= fastest) continue
-    if (labels.time[i] > labels.time[fastest] + hardlyLater) continue
-    if (costOf(i) < costOf(best[node])) best[node] = i
-  }
-  return best
 }
 
 /**
