@@ -69,6 +69,10 @@ main {
   position: absolute;
   inset: 40% 10% auto auto;
   max-width: 280px;
+  /* The map library sets its own on the container. */
+  font:
+    400 16px/1.4 'Overpass Variable',
+    sans-serif;
   color: var(--muted);
 }
 
