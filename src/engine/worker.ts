@@ -189,7 +189,8 @@ function worthShowing(options: RouteOption[], budget: number): RouteOption[] {
     const isKey = o === within || o === cheapestOne
     if (isKey ? saves >= 5 : saves >= Math.max(40, cost(last) * 0.15)) shown.push(o)
   }
-  return shown
+  // Nobody pays more to arrive four minutes earlier.
+  return shown.filter((o, i) => i === shown.length - 1 || shown[i + 1].minutes - o.minutes >= 5)
 }
 
 function describe(label: number): RouteOption {

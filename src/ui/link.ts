@@ -53,5 +53,10 @@ export function writeLink(state: LinkState) {
   if (state.site) q.set('lugar', state.site)
   // Browsers limit how often the address can change, and sliders change it constantly.
   clearTimeout(pending)
-  pending = window.setTimeout(() => history.replaceState(null, '', `?${q}`), 250)
+  pending = window.setTimeout(() => {
+    // Opening a place is a step the back button can undo. Everything else is not worth one.
+    const opens = state.site && !new URLSearchParams(location.search).has('lugar')
+    if (opens) history.pushState(null, '', `?${q}`)
+    else history.replaceState(null, '', `?${q}`)
+  }, 250)
 }

@@ -6,6 +6,8 @@ import { duration, number, pesos, type Language, type Text } from '../i18n.ts'
 import { Pictogram } from './icons.tsx'
 
 interface Props {
+  /** Kept in the page while a place is open, so that going back finds the list as it was. */
+  hidden: boolean
   t: Text
   language: Language
   sites: Site[]
@@ -33,7 +35,7 @@ export function Results(p: Props) {
   useEffect(() => setCount(PAGE), [p.kinds])
 
   return (
-    <section className="results">
+    <section className="results" hidden={p.hidden}>
       <div className="kinds" role="group">
         <button aria-pressed={p.kinds.size === 0} onClick={p.onAllKinds}>
           {t.all}

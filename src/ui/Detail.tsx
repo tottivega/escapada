@@ -51,9 +51,13 @@ export function Detail(p: Props) {
         {site.name}
       </h2>
       {about && <p className="about">{about.charAt(0).toUpperCase() + about.slice(1)}</p>}
-      {photo && broken !== photo.large && (
+      {photo && broken !== photo.small && (
         <figure>
-          <img src={photo.large} alt={site.name} onError={() => setBroken(photo.large)} />
+          <img
+            src={broken === photo.large ? photo.small : photo.large}
+            alt={site.name}
+            onError={(e) => setBroken(e.currentTarget.src)}
+          />
           <figcaption>
             <a href={photo.page} target="_blank" rel="noreferrer">
               {t.photo(photo.author)}
@@ -66,14 +70,9 @@ export function Detail(p: Props) {
       {options && options.length > 0 && (
         <>
           <h3>{t.ways}</h3>
-          <div className="ways" role="radiogroup" aria-label={t.ways}>
+          <div className="ways" role="group" aria-label={t.ways}>
             {options.map((o, i) => (
-              <button
-                key={i}
-                role="radio"
-                aria-checked={i === p.selected}
-                onClick={() => p.onSelect(i)}
-              >
+              <button key={i} aria-pressed={i === p.selected} onClick={() => p.onSelect(i)}>
                 <strong>{duration(o.minutes)}</strong>
                 <span>
                   {label(i)}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { TownForecast } from '../data/forecast.ts'
 import {
   loadForecast,
@@ -105,6 +105,26 @@ export function App() {
     }
   }, [linked])
 
+  // The page scrolls on phones, and only the panel on bigger screens.
+  const scroller = () => (innerWidth <= 760 ? document.documentElement : panel.current!)
+  const listPosition = useRef(0)
+  useLayoutEffect(() => {
+    scroller().scrollTop = chosen === null ? listPosition.current : 0
+  }, [chosen])
+
+  // The browser's back button closes the place, like it would in any app.
+  useEffect(() => {
+    if (!places) return
+    const back = () => {
+      const { site } = readLink()
+      const index = places.sites.findIndex((s) => s.id === site)
+      setChosen(index < 0 ? null : index)
+    }
+    history.scrollRestoration = 'manual'
+    addEventListener('popstate', back)
+    return () => removeEventListener('popstate', back)
+  }, [places])
+
   const pesosPerKm = car.pesosPerLiter / car.kmPerLiter
   const latestBudget = useRef(budget)
   latestBudget.current = budget
@@ -207,7 +227,7 @@ export function App() {
   const days = Array.isArray(forecast) ? forecast[0].days.map((d) => d.date) : []
 
   return (
-    <main>
+    <main className={chosen === null ? undefined : 'place'}>
       <div className="map" ref={container} />
       <div className="panel" ref={panel}>
         <section className="sign">
@@ -247,48 +267,53 @@ export function App() {
           <section className="notice" aria-live="polite">
             <p>{t.loading}…</p>
           </section>
-        ) : chosen !== null ? (
-          <Detail
-            t={t}
-            language={language}
-            site={places.sites[chosen]}
-            story={stories?.get(places.sites[chosen].id)}
-            origin={origin!}
-            options={options}
-            selected={option}
-            onSelect={setOption}
-            budget={budget}
-            forecast={
-              Array.isArray(forecast) && forecastFor ? forecast[forecastFor[chosen]] : undefined
-            }
-            onBack={() => {
-              setChosen(null)
-            }}
-          />
         ) : (
-          <Results
-            t={t}
-            language={language}
-            sites={places.sites}
-            stories={stories}
-            order={shown}
-            minutes={minutes}
-            costs={costs!}
-            kinds={kinds}
-            onKind={(kind) => {
-              const next = new Set(kinds)
-              if (!next.delete(kind)) next.add(kind)
-              setKinds(next)
-            }}
-            onAllKinds={() => setKinds(new Set())}
-            available={CATEGORIES}
-            days={days}
-            day={day}
-            onDay={setDay}
-            weatherDown={forecast === 'down'}
-            skyAt={skyAt}
-            onChoose={setChosen}
-          />
+          <>
+            {chosen !== null && (
+              <Detail
+                t={t}
+                language={language}
+                site={places.sites[chosen]}
+                story={stories?.get(places.sites[chosen].id)}
+                origin={origin!}
+                options={options}
+                selected={option}
+                onSelect={setOption}
+                budget={budget}
+                forecast={
+                  Array.isArray(forecast) && forecastFor ? forecast[forecastFor[chosen]] : undefined
+                }
+                onBack={() => setChosen(null)}
+              />
+            )}
+            <Results
+              hidden={chosen !== null}
+              t={t}
+              language={language}
+              sites={places.sites}
+              stories={stories}
+              order={shown}
+              minutes={minutes}
+              costs={costs!}
+              kinds={kinds}
+              onKind={(kind) => {
+                const next = new Set(kinds)
+                if (!next.delete(kind)) next.add(kind)
+                setKinds(next)
+              }}
+              onAllKinds={() => setKinds(new Set())}
+              available={CATEGORIES}
+              days={days}
+              day={day}
+              onDay={setDay}
+              weatherDown={forecast === 'down'}
+              skyAt={skyAt}
+              onChoose={(site) => {
+                listPosition.current = scroller().scrollTop
+                setChosen(site)
+              }}
+            />
+          </>
         )}
 
         <footer>

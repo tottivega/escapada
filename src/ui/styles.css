@@ -73,7 +73,7 @@ main {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
-  background: linear-gradient(90deg, var(--night) 82%, transparent);
+  background: linear-gradient(90deg, var(--night) 97%, transparent);
 }
 
 /* The big green sign ----------------------------------------------------------------------- */
@@ -555,7 +555,7 @@ h3 {
   text-align: left;
 }
 
-.ways button[aria-checked='true'] {
+.ways button[aria-pressed='true'] {
   border-color: #fff;
   background: var(--green);
 }
@@ -735,6 +735,11 @@ footer p {
 
   .town input {
     font-size: 26px;
+  }
+
+  /* The route deserves the space more than the controls do. */
+  .place .sign {
+    display: none;
   }
 
   .dials {
