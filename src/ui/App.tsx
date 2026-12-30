@@ -11,7 +11,7 @@ import {
 import { CATEGORIES, type Category } from '../data/places.ts'
 import { matchForecast, suggest } from '../data/suggest.ts'
 import { Engine } from '../engine/client.ts'
-import { MAX_BUDGET, MAX_HOURS, type RoadPieces, type RouteOption } from '../engine/protocol.ts'
+import { MAX_BUDGET, MAX_HOURS, type Roads, type RouteOption } from '../engine/protocol.ts'
 import { number, preferredLanguage, TEXT, type Language } from '../i18n.ts'
 import { RoadMap, type Padding } from '../map/map.ts'
 import { Controls } from './Controls.tsx'
@@ -51,18 +51,19 @@ export function App() {
   const panel = useRef<HTMLDivElement>(null)
   const map = useRef<RoadMap | null>(null)
   const engine = useRef<Engine | null>(null)
-  const frameNext = useRef(true)
+  const frameNow = useRef(true)
 
   // Load everything once. The map appears as soon as names are in, and roads follow.
   useEffect(() => {
     let gone = false
     // Roads, places and map load at the same time, and meet at the end.
-    let roadsArrived: (pieces: RoadPieces) => void
-    const roads = new Promise<RoadPieces>((resolve) => (roadsArrived = resolve))
+    let roadsArrived: (roads: Roads) => void
+    const roads = new Promise<Roads>((resolve) => (roadsArrived = resolve))
     const client = new Engine({
-      onLoaded: (pieces) => roadsArrived(pieces),
+      onLoaded: (loaded) => roadsArrived(loaded),
       onArrivals: (answer) => {
         map.current!.setTimes(answer.times, answer.fresh)
+        if (answer.fresh) frameNow.current = true
         setMinutes(answer.places.minutes)
         setCosts(answer.places.pesos)
         setSpeed({ labels: answer.labels, took: answer.took })
@@ -131,7 +132,6 @@ export function App() {
   useEffect(() => {
     if (!ready || !origin) return
     map.current!.setOrigin(origin)
-    frameNext.current = true
     engine.current!.setOrigin(origin.node, pesosPerKm, latestBudget.current)
   }, [ready, origin, pesosPerKm])
 
@@ -176,13 +176,21 @@ export function App() {
       : { top: 40, right: 40, bottom: 48, left: 40 }
   }, [])
 
-  // Frame the reachable area when the origin changes, not on every slider move.
+  // Frame the reachable area at once for a new origin, and after the sliders come to rest. Whoever
+  // moved the map by hand keeps their view until they change the origin.
   useEffect(() => {
-    if (!places || !origin || !minutes || !frameNext.current || chosen !== null) return
-    frameNext.current = false
-    const reachable = order.map((i) => places.sites[i])
-    map.current?.showReach([origin, ...reachable], padding())
-  }, [places, origin, minutes, order, chosen, padding])
+    if (!places || !origin || !minutes || chosen !== null) return
+    const frame = (force: boolean) =>
+      map.current?.showReach([origin, ...order.map((i) => places.sites[i])], padding(), force)
+    if (frameNow.current) {
+      frameNow.current = false
+      frame(true)
+      return
+    }
+    const timer = setTimeout(() => frame(false), 700)
+    return () => clearTimeout(timer)
+    // The origin alone must not frame: the times still belong to the previous one.
+  }, [places, minutes, order, chosen, padding])
 
   useEffect(() => {
     if (!places) return

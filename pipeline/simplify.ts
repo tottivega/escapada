@@ -18,6 +18,7 @@ import {
   UNPAVED,
   type Network,
 } from '../src/engine/network.ts'
+import { straighten } from '../src/engine/straighten.ts'
 import { KINDS } from './kinds.ts'
 import { loadColumns } from './columns.ts'
 import { driveTime, loadRoads } from './network.ts'
@@ -286,42 +287,9 @@ const sorted = (links as Link[])
 const shape: number[] = []
 const shapeStart = new Uint32Array(sorted.length + 1)
 sorted.forEach((l, i) => {
-  shape.push(...straighten(l.line, TOLERANCE))
+  for (const i of straighten(l.line, TOLERANCE)) shape.push(l.line[i * 2], l.line[i * 2 + 1])
   shapeStart[i + 1] = shape.length / 2
 })
-
-/** Douglas-Peucker. Returns the points worth keeping, without the two ends. */
-function straighten(line: number[], tolerance: number): number[] {
-  const last = line.length / 2 - 1
-  const keep = new Uint8Array(last + 1)
-  const pending: [number, number][] = [[0, last]]
-  while (pending.length) {
-    const [from, to] = pending.pop()!
-    const ax = line[from * 2]
-    const ay = line[from * 2 + 1]
-    const dx = line[to * 2] - ax
-    const dy = line[to * 2 + 1] - ay
-    const length = dx * dx + dy * dy
-    let worst = tolerance
-    let split = -1
-    for (let i = from + 1; i < to; i++) {
-      const px = line[i * 2] - ax
-      const py = line[i * 2 + 1] - ay
-      const t = length ? Math.min(1, Math.max(0, (px * dx + py * dy) / length)) : 0
-      const d = Math.hypot(px - t * dx, py - t * dy)
-      if (d > worst) {
-        worst = d
-        split = i
-      }
-    }
-    if (split < 0) continue
-    keep[split] = 1
-    pending.push([from, split], [split, to])
-  }
-  const kept: number[] = []
-  for (let i = 1; i < last; i++) if (keep[i]) kept.push(line[i * 2], line[i * 2 + 1])
-  return kept
-}
 
 // ---------------------------------------------------------------------------------------------
 

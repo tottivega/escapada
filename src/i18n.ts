@@ -62,9 +62,9 @@ const es = {
     beach: 'Playas',
     water: 'Agua dulce',
     nature: 'Naturaleza',
-    ruins: 'Zonas arqueológicas',
+    ruins: 'Ruinas',
     museum: 'Museos',
-    history: 'Haciendas y templos',
+    history: 'Historia',
     family: 'Con niños',
   } satisfies Record<Category, string>,
 }
@@ -136,11 +136,11 @@ const en: typeof es = {
   categories: {
     town: 'Magic towns',
     beach: 'Beaches',
-    water: 'Lakes and springs',
+    water: 'Lakes',
     nature: 'Nature',
     ruins: 'Ruins',
     museum: 'Museums',
-    history: 'Haciendas and churches',
+    history: 'History',
     family: 'With kids',
   },
 }

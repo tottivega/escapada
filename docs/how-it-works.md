@@ -6,7 +6,7 @@ explains how, from INEGI's 2.9 GB file to a map that relights while you drag a s
 ## 1. Two costs, not one
 
 A shortest path algorithm finds the fastest route, or the cheapest, but not both. In Mexico they are
-rarely the same: the toll road to Acapulco takes 4 hours and the free one almost 8. Which one is
+rarely the same: the toll road to Acapulco takes 4 hours and the free one almost 7. Which one is
 right depends on your budget, so for every junction in the country the search keeps _all the routes
 worth keeping_: each one cheaper than every route that arrives earlier.
 
@@ -16,7 +16,7 @@ all the ones already kept. [`search.ts`](../src/engine/search.ts) uses the idea 
 in order of time, a new one is useful only if it is cheaper than the _cheapest_ kept so far. One
 number per junction replaces the whole comparison.
 
-Two more things make it fast enough for a phone:
+Two more things make it fast enough for a browser:
 
 - The queue is an array with one slot per tenth of a second instead of a heap (Dial's algorithm).
 - A slower route must save at least 3 pesos to be kept. Nobody takes a detour for less.
@@ -38,7 +38,7 @@ is forgotten as soon as the driver leaves the toll road.
 [The tests](../tests/search.test.ts) compare the search with brute force on 200 random networks that
 mix all of these.
 
-## 3. From 5.4 million roads to {{LINKS}} links
+## 3. From 5.4 million roads to 205,000 links
 
 INEGI's _Red Nacional de Caminos_ has 5,367,826 open roads, down to the last village street. A browser
 does not need them all, but choosing is harder than it looks.
@@ -54,14 +54,24 @@ two different opinions about what an hour is worth. Roads nobody used are left o
 Then [`simplify.ts`](../pipeline/simplify.ts) joins every stretch between two junctions into one
 link, straightens bends that would not be visible, sorts junctions along a Hilbert curve so that
 neighbors get similar numbers, and writes everything as differences between consecutive values. The
-result is {{MB}} MB.
+result is 2.5 MB.
 
 Forbidden turns survive all of this. They are applied by giving the junction a twin without the
 forbidden exit, so the search does not even know that they exist.
 
 [How much accuracy this costs](accuracy.md) has the numbers.
 
-## 4. Which places are worth it
+## 4. Drawing half a million pieces
+
+The map draws the roads itself, with one [WebGL layer](../src/map/roads-layer.ts) on top of MapLibre.
+Every straight piece of road is one instance of a rectangle: 551,339 of them.
+
+- From far away it draws a second copy without the bends that are smaller than a pixel, which leaves
+  212,223 pieces.
+- Up close it skips what is off screen. The Hilbert order pays off again here: consecutive pieces are
+  neighbors, so a box around each block of 1,024 is enough to tell.
+
+## 5. Which places are worth it
 
 INEGI lists sights and the culture ministry lists museums and ruins. Between them there are thousands
 of places, and nothing says that Monte Albán is more of a trip than a village plaza. Wikidata does:
@@ -72,7 +82,7 @@ that both official lists miss.
 The list mixes fame, how much of a trip it is, and the weather that day, and the kinds of place take
 turns so that you do not get ten churches in a row.
 
-## 5. Being a good guest
+## 6. Being a good guest
 
 Everything comes from free public services, some of them fragile.
 

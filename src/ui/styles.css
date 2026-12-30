@@ -312,16 +312,16 @@ input[type='range'].hours::-webkit-slider-thumb {
 .kinds {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 14px;
+  gap: 5px;
+  margin-top: 12px;
 }
 
 .kinds button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 4px 11px 4px 6px;
+  min-height: 34px;
+  padding: 3px 10px 3px 5px;
   border: 2px solid var(--line);
   border-radius: 8px;
   background: var(--land);
@@ -433,7 +433,11 @@ h2 {
   height: 34px;
 }
 
-.thumbnail img + .pictogram {
+.thumbnail img.loading {
+  opacity: 0;
+}
+
+.thumbnail img:not(.loading) + .pictogram {
   position: absolute;
   inset: auto auto 4px 4px;
   width: 20px;
@@ -699,6 +703,13 @@ footer p {
 }
 
 /* On phones the map sits on top and the panel scrolls below it. */
+/* On short screens the ways to get there need the space of the controls. */
+@media (min-width: 761px) and (max-height: 900px) {
+  .place .sign {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
   main {
     display: flex;

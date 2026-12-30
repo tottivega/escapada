@@ -1,10 +1,10 @@
-import type { PlaceArrivals, Request, Response, RoadPieces, RouteOption } from './protocol.ts'
+import type { PlaceArrivals, Request, Response, Roads, RoadTimes, RouteOption } from './protocol.ts'
 
 export interface EngineEvents {
-  onLoaded(pieces: RoadPieces): void
+  onLoaded(roads: Roads): void
   onArrivals(arrivals: {
     fresh: boolean
-    times: Float32Array
+    times: RoadTimes
     places: PlaceArrivals
     took: number
     labels: number
@@ -24,7 +24,7 @@ export class Engine {
 
   constructor(events: EngineEvents) {
     this.worker.onmessage = ({ data }: MessageEvent<Response>) => {
-      if (data.type === 'loaded') events.onLoaded(data.pieces)
+      if (data.type === 'loaded') events.onLoaded(data.roads)
       else if (data.type === 'routes') events.onRoutes(data.node, data.options)
       else if (data.type === 'failed') events.onFailed(data.message)
       else {

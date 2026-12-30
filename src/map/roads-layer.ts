@@ -1,5 +1,10 @@
-import type { CustomLayerInterface, CustomRenderMethodInput, Map } from 'maplibre-gl'
-import type { RoadPieces } from '../engine/protocol.ts'
+import {
+  MercatorCoordinate,
+  type CustomLayerInterface,
+  type CustomRenderMethodInput,
+  type Map,
+} from 'maplibre-gl'
+import type { RoadPieces, Roads, RoadTimes } from '../engine/protocol.ts'
 import { RAMP } from './ramp.ts'
 
 /**
@@ -8,6 +13,8 @@ import { RAMP } from './ramp.ts'
  * Each road piece is one instance of a small rectangle. Arrival times are uploaded when the origin
  * or the budget changes, but the time limit is only a number in the shader. That is why dragging
  * the hours slider relights the country at full frame rate with no work on the CPU.
+ *
+ * From far away it draws a copy without the small bends, and up close it skips what is out of view.
  */
 const VERTEX = `#version 300 es
 precision highp float;
@@ -83,6 +90,16 @@ const UNLIT = '#26393a'
 
 const WAVE_MS = 1700
 
+/** Up to this zoom a pixel covers more than what the far copy leaves out. */
+const FAR_ZOOM = 6.5
+
+/** One copy of the roads on the graphics card. */
+interface Copy {
+  pieces: RoadPieces
+  vao: WebGLVertexArrayObject
+  buffers: { ends: WebGLBuffer; times: WebGLBuffer; rank: WebGLBuffer }
+}
+
 export class RoadsLayer implements CustomLayerInterface {
   readonly id = 'roads'
   readonly type = 'custom'
@@ -90,18 +107,18 @@ export class RoadsLayer implements CustomLayerInterface {
   private map!: Map
   private gl!: WebGL2RenderingContext
   private program!: WebGLProgram
-  private vao!: WebGLVertexArrayObject
-  private timesBuffer!: WebGLBuffer
+  private near!: Copy
+  private far!: Copy
   private uniforms: Record<string, WebGLUniformLocation | null> = {}
-  private pieces: RoadPieces
-  private times: Float32Array | null = null
+  private roads: Roads
+  private times: RoadTimes | null = null
   private timesChanged = false
   private limit = 0
   private waveStart = -Infinity
   private reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
-  constructor(pieces: RoadPieces) {
-    this.pieces = pieces
+  constructor(roads: Roads) {
+    this.roads = roads
   }
 
   onAdd(map: Map, context: WebGLRenderingContext | WebGL2RenderingContext) {
@@ -122,39 +139,43 @@ export class RoadsLayer implements CustomLayerInterface {
     ])
       this.uniforms[name] = gl.getUniformLocation(this.program, name)
 
-    this.vao = gl.createVertexArray()!
-    gl.bindVertexArray(this.vao)
-    const attribute = (
-      location: number,
-      data: ArrayBufferView<ArrayBuffer>,
-      size: number,
-      type: number,
-      usage: number,
-    ) => {
-      const buffer = gl.createBuffer()!
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-      gl.bufferData(gl.ARRAY_BUFFER, data, usage)
-      gl.enableVertexAttribArray(location)
-      gl.vertexAttribPointer(location, size, type, false, 0, 0)
-      gl.vertexAttribDivisor(location, 1)
-      return buffer
-    }
-    const { ends, rank, count } = this.pieces
-    attribute(0, ends as Float32Array<ArrayBuffer>, 4, gl.FLOAT, gl.STATIC_DRAW)
-    const nowhere = new Float32Array(count * 2).fill(1e6)
-    this.timesBuffer = attribute(1, nowhere, 2, gl.FLOAT, gl.DYNAMIC_DRAW)
-    attribute(2, rank as Uint8Array<ArrayBuffer>, 1, gl.UNSIGNED_BYTE, gl.STATIC_DRAW)
-    gl.bindVertexArray(null)
+    this.near = this.upload(this.roads.near)
+    this.far = this.upload(this.roads.far)
     // The context can be lost and rebuilt, so the last known times go back up.
     this.timesChanged = this.times !== null
   }
 
-  onRemove() {
-    this.gl.deleteProgram(this.program)
-    this.gl.deleteVertexArray(this.vao)
+  private upload(pieces: RoadPieces): Copy {
+    const gl = this.gl
+    const vao = gl.createVertexArray()
+    gl.bindVertexArray(vao)
+    const buffer = (location: number, data: ArrayBufferView, usage: number) => {
+      const made = gl.createBuffer()
+      gl.bindBuffer(gl.ARRAY_BUFFER, made)
+      gl.bufferData(gl.ARRAY_BUFFER, data as ArrayBufferView<ArrayBuffer>, usage)
+      gl.enableVertexAttribArray(location)
+      gl.vertexAttribDivisor(location, 1)
+      return made
+    }
+    const nowhere = new Float32Array(pieces.count * 2).fill(1e6)
+    const buffers = {
+      ends: buffer(0, pieces.ends, gl.STATIC_DRAW),
+      times: buffer(1, nowhere, gl.DYNAMIC_DRAW),
+      rank: buffer(2, pieces.rank, gl.STATIC_DRAW),
+    }
+    gl.bindVertexArray(null)
+    return { pieces, vao, buffers }
   }
 
-  setTimes(times: Float32Array, fresh: boolean) {
+  onRemove() {
+    this.gl.deleteProgram(this.program)
+    for (const { vao, buffers } of [this.near, this.far]) {
+      this.gl.deleteVertexArray(vao)
+      for (const buffer of Object.values(buffers)) this.gl.deleteBuffer(buffer)
+    }
+  }
+
+  setTimes(times: RoadTimes, fresh: boolean) {
     this.times = times
     this.timesChanged = true
     if (fresh && !this.reducedMotion.matches) this.waveStart = performance.now()
@@ -169,8 +190,10 @@ export class RoadsLayer implements CustomLayerInterface {
   render(context: WebGLRenderingContext | WebGL2RenderingContext, input: CustomRenderMethodInput) {
     const gl = context as WebGL2RenderingContext
     if (this.timesChanged && this.times) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.timesBuffer)
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.times)
+      for (const copy of ['near', 'far'] as const) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, this[copy].buffers.times)
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.times[copy])
+      }
       this.timesChanged = false
     }
     const u = this.uniforms
@@ -180,7 +203,9 @@ export class RoadsLayer implements CustomLayerInterface {
     const ratio = this.map.getPixelRatio()
 
     gl.useProgram(this.program)
-    gl.bindVertexArray(this.vao)
+    const copy = zoom < FAR_ZOOM ? this.far : this.near
+    const runs = this.inView(copy.pieces)
+    gl.bindVertexArray(copy.vao)
     gl.uniformMatrix4fv(u.matrix, false, input.defaultProjectionData.mainMatrix as Float32Array)
     gl.uniform2f(u.viewport, gl.drawingBufferWidth, gl.drawingBufferHeight)
     gl.uniform1f(u.zoom, zoom)
@@ -197,13 +222,51 @@ export class RoadsLayer implements CustomLayerInterface {
     // Halo first, on major roads only, then the roads themselves.
     gl.uniform1f(u.glow, 0.2)
     gl.uniform1f(u.grow, 5 * ratio)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.pieces.majorCount)
+    for (const [from, to] of runs)
+      if (from < copy.pieces.majorCount) this.draw(copy, from, Math.min(to, copy.pieces.majorCount))
     gl.uniform1f(u.glow, 0)
     gl.uniform1f(u.grow, ratio * 0.6)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.pieces.count)
+    for (const [from, to] of runs) this.draw(copy, from, to)
     gl.bindVertexArray(null)
 
     if (progress < 1) this.map.triggerRepaint()
+  }
+
+  /** Runs of pieces, from and to, whose blocks touch what is on screen. */
+  private inView({ blockStart, boxes }: RoadPieces): [number, number][] {
+    const bounds = this.map.getBounds()
+    const corners = [
+      MercatorCoordinate.fromLngLat(bounds.getNorthWest()),
+      MercatorCoordinate.fromLngLat(bounds.getSouthEast()),
+    ]
+    // Lines are wider than the roads they follow, so look a little past the edges.
+    const margin = 16 / (512 * 2 ** this.map.getZoom())
+    const west = corners[0].x - margin
+    const north = corners[0].y - margin
+    const east = corners[1].x + margin
+    const south = corners[1].y + margin
+    const runs: [number, number][] = []
+    for (let block = 0; block < blockStart.length - 1; block++) {
+      const at = block * 4
+      if (boxes[at] > east || boxes[at + 2] < west) continue
+      if (boxes[at + 1] > south || boxes[at + 3] < north) continue
+      const last = runs[runs.length - 1]
+      if (last && last[1] === blockStart[block]) last[1] = blockStart[block + 1]
+      else runs.push([blockStart[block], blockStart[block + 1]])
+    }
+    return runs
+  }
+
+  /** WebGL has no "start at instance", so the buffers are read from further in instead. */
+  private draw({ buffers }: Copy, from: number, to: number) {
+    const gl = this.gl
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.ends)
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, from * 16)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.times)
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, from * 8)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.rank)
+    gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, false, 0, from)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from)
   }
 }
 

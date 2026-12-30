@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { DayForecast } from '../data/forecast.ts'
 import type { Photo, Site, Stories } from '../data/load.ts'
 import type { Category } from '../data/places.ts'
@@ -33,6 +33,13 @@ export function Results(p: Props) {
   const { t } = p
   const [count, setCount] = useState(PAGE)
   useEffect(() => setCount(PAGE), [p.kinds])
+  // Places fly by while a slider moves. Commons should only send photos of the ones that stay.
+  const [settled, setSettled] = useState<number[]>([])
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(p.order), 350)
+    return () => clearTimeout(timer)
+  }, [p.order])
+  const staying = useMemo(() => new Set(settled.slice(0, count)), [settled, count])
 
   return (
     <section className="results" hidden={p.hidden}>
@@ -67,7 +74,10 @@ export function Results(p: Props) {
           return (
             <li key={site.id}>
               <button onClick={() => p.onChoose(i)}>
-                <Thumbnail kind={site.category} photo={p.stories?.get(site.id)?.photo} />
+                <Thumbnail
+                  kind={site.category}
+                  photo={staying.has(i) ? p.stories?.get(site.id)?.photo : undefined}
+                />
                 <span className="name">
                   {site.name}
                   {sky && (
@@ -96,11 +106,18 @@ export function Results(p: Props) {
 
 /** The photo with a small pictogram on it, or only the pictogram. */
 function Thumbnail({ kind, photo }: { kind: Category; photo?: Photo }) {
-  const [broken, setBroken] = useState(false)
+  const [state, setState] = useState<'loading' | 'loaded' | 'broken'>('loading')
   return (
     <span className="thumbnail">
-      {photo && !broken && (
-        <img src={photo.small} alt="" loading="lazy" onError={() => setBroken(true)} />
+      {photo && state !== 'broken' && (
+        <img
+          src={photo.small}
+          alt=""
+          loading="lazy"
+          className={state}
+          onLoad={() => setState('loaded')}
+          onError={() => setState('broken')}
+        />
       )}
       <Pictogram kind={kind} />
     </span>

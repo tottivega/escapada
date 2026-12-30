@@ -9,6 +9,22 @@ export interface RoadPieces {
   ends: Float32Array
   /** Drawing width class: 0 minor, 1 major, 2 toll road, 3 ferry. */
   rank: Uint8Array
+  /** Pieces come in blocks that lie close together. Where each block starts, and one last end. */
+  blockStart: Uint32Array
+  /** West, north, east and south edges of each block, in web mercator. */
+  boxes: Float32Array
+}
+
+/** The same roads twice: with every bend, and with only what shows when the country is in view. */
+export interface Roads {
+  near: RoadPieces
+  far: RoadPieces
+}
+
+/** Minutes at both ends of each road piece. */
+export interface RoadTimes {
+  near: Float32Array
+  far: Float32Array
 }
 
 /** The fastest affordable route to each sight. */
@@ -42,13 +58,12 @@ export type Request =
   | { type: 'routes'; node: number; budget: number }
 
 export type Response =
-  | { type: 'loaded'; pieces: RoadPieces }
+  | { type: 'loaded'; roads: Roads }
   | {
       type: 'arrivals'
       /** True when the origin changed, not just the budget. */
       fresh: boolean
-      /** Minutes at both ends of each road piece. */
-      times: Float32Array
+      times: RoadTimes
       places: PlaceArrivals
       /** How long the search took, in milliseconds. */
       took: number

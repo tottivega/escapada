@@ -10,7 +10,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Site, Town } from '../data/load.ts'
 import { CATEGORIES, type Category } from '../data/places.ts'
-import type { RoadPieces } from '../engine/protocol.ts'
+import type { Roads, RoadTimes } from '../engine/protocol.ts'
 import { duration } from '../i18n.ts'
 import { plateImage } from '../ui/icons.tsx'
 import { RoadsLayer } from './roads-layer.ts'
@@ -34,10 +34,18 @@ const points = (features: { at: [number, number]; properties: Record<string, unk
   })),
 })
 
+/** Small towns get a name only up close. */
+const TOWN_FITS: ExpressionSpecification = [
+  '>=',
+  ['get', 'rank'],
+  ['step', ['zoom'], 2500000, 5, 900000, 6, 250000, 7, 60000, 8, 20000, 9.5, 0],
+]
+
 /** The map, wrapped so that the rest of the page only says what to show. */
 export class RoadMap {
   readonly map: MapLibre
   private roads: RoadsLayer | null = null
+  private movedByHand = false
   private sites: Site[]
   private limit = 0
   private kinds: ReadonlySet<Category> = new Set()
@@ -158,11 +166,7 @@ export class RoadMap {
       id: 'towns',
       type: 'symbol',
       source: 'towns',
-      filter: [
-        '>=',
-        ['get', 'rank'],
-        ['step', ['zoom'], 2500000, 5, 900000, 6, 250000, 7, 60000, 8, 20000, 9.5, 0],
-      ],
+      filter: TOWN_FITS,
       layout: {
         'text-field': ['get', 'name'],
         'text-font': FONT,
@@ -205,6 +209,20 @@ export class RoadMap {
         'circle-stroke-width': 3,
       },
     })
+    map.addLayer({
+      id: 'origin-name',
+      type: 'symbol',
+      source: 'origin',
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': FONT,
+        'text-size': 16,
+        'text-offset': [0, -0.9],
+        'text-anchor': 'bottom',
+        'text-allow-overlap': true,
+      },
+      paint: { 'text-color': '#ffffff', 'text-halo-color': '#0a1213', 'text-halo-width': 2 },
+    })
     for (const [layer, handler] of [
       ['sites', events.onSite],
       ['towns', events.onTown],
@@ -219,6 +237,9 @@ export class RoadMap {
       map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''))
     }
     this.nameOnHover()
+    map.on('movestart', (e) => {
+      if (e.originalEvent) this.movedByHand = true
+    })
   }
 
   /** A small label with the name of the pictogram under the mouse. */
@@ -244,13 +265,13 @@ export class RoadMap {
     map.on('movestart', hide)
   }
 
-  setRoads(pieces: RoadPieces) {
-    this.roads = new RoadsLayer(pieces)
+  setRoads(roads: Roads) {
+    this.roads = new RoadsLayer(roads)
     this.roads.setLimit(this.limit)
     this.map.addLayer(this.roads, 'route-case')
   }
 
-  setTimes(times: Float32Array, fresh: boolean) {
+  setTimes(times: RoadTimes, fresh: boolean) {
     this.roads?.setTimes(times, fresh)
   }
 
@@ -302,13 +323,16 @@ export class RoadMap {
 
   setOrigin(town: Town) {
     ;(this.map.getSource('origin') as GeoJSONSource).setData(
-      points([{ at: [town.lon, town.lat], properties: {} }]),
+      points([{ at: [town.lon, town.lat], properties: { name: town.name } }]),
     )
+    // Its usual label would sit under the dot.
+    this.map.setFilter('towns', ['all', TOWN_FITS, ['!=', ['get', 'name'], town.name]])
   }
 
-  /** Frames the area within reach. */
-  showReach(places: { lon: number; lat: number }[], padding: Padding) {
-    if (!places.length) return
+  /** Frames the area within reach. Without `force`, only if nobody moved the map by hand. */
+  showReach(places: { lon: number; lat: number }[], padding: Padding, force = true) {
+    if (!places.length || (this.movedByHand && !force)) return
+    this.movedByHand = false
     const lons = places.map((p) => p.lon)
     const lats = places.map((p) => p.lat)
     this.map.fitBounds(

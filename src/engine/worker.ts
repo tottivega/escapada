@@ -2,35 +2,28 @@ import { Tolls } from './graph.ts'
 import {
   decodeNetwork,
   FERRY,
-  MAJOR,
   toGraph,
-  TOLL_ROAD,
   UNPAVED,
   type Network,
   type RoutableGraph,
 } from './network.ts'
-import {
-  MAX_BUDGET,
-  MAX_HOURS,
-  type Request,
-  type Response,
-  type RoadPieces,
-  type RouteOption,
-} from './protocol.ts'
+import { cutPieces, timesAlong, type Cut } from './pieces.ts'
+import { MAX_BUDGET, MAX_HOURS, type Request, type Response, type RouteOption } from './protocol.ts'
 import { arrivals, search, trace, UNREACHED, type Labels } from './search.ts'
 
 /** Skipping routes that save less than this keeps the search instant. See docs/accuracy.md. */
 const MIN_SAVING = 3
 const TICKS_PER_MINUTE = 600
+/** Bends under about 300 m do not show when the country is in view. In fractions of the world. */
+const FAR_TOLERANCE = 300 / 40_075_000
 
 let network: Network
 let graph: RoutableGraph
 let tolls: Tolls
 let plazaNames: string[]
 let siteNodes: Uint32Array
-/** Road piece to link, and how far along the link the piece starts and ends. */
-let pieceLink: Uint32Array
-let pieceSpan: Float32Array
+let near: Cut
+let far: Cut
 
 let labels: Labels
 let fuelPerMeter = 0
@@ -80,52 +73,13 @@ async function load(request: Extract<Request, { type: 'load' }>) {
     })),
     tollData.exits,
   )
-  const pieces = cutPieces()
-  post({ type: 'loaded', pieces }, [pieces.ends.buffer, pieces.rank.buffer])
-}
-
-const mercatorX = (lon: number) => lon / 360 + 0.5
-const mercatorY = (lat: number) =>
-  0.5 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI)
-
-/** Cuts every link into straight pieces for drawing, major roads first. */
-function cutPieces(): RoadPieces {
-  const { linkCount, shapeStart, shape, lon, lat, a, b, flags } = network
-  const count = shapeStart[linkCount] + linkCount
-  const ends = new Float32Array(count * 4)
-  const rank = new Uint8Array(count)
-  pieceLink = new Uint32Array(count)
-  pieceSpan = new Float32Array(count * 2)
-  let at = 0
-  let majorCount = 0
-  for (const major of [true, false]) {
-    for (let link = 0; link < linkCount; link++) {
-      const flag = flags[link]
-      if (Boolean(flag & (MAJOR | TOLL_ROAD)) !== major) continue
-      const xs = [mercatorX(lon[a[link]] / 1e5)]
-      const ys = [mercatorY(lat[a[link]] / 1e5)]
-      for (let p = shapeStart[link]; p < shapeStart[link + 1]; p++) {
-        xs.push(mercatorX(shape[p * 2] / 1e5))
-        ys.push(mercatorY(shape[p * 2 + 1] / 1e5))
-      }
-      xs.push(mercatorX(lon[b[link]] / 1e5))
-      ys.push(mercatorY(lat[b[link]] / 1e5))
-      let total = 0
-      const lengths = xs.map(
-        (x, i) => (total += i ? Math.hypot(x - xs[i - 1], ys[i] - ys[i - 1]) : 0),
-      )
-      for (let i = 1; i < xs.length; i++) {
-        ends.set([xs[i - 1], ys[i - 1], xs[i], ys[i]], at * 4)
-        rank[at] = flag & FERRY ? 3 : flag & TOLL_ROAD ? 2 : major ? 1 : 0
-        pieceLink[at] = link
-        pieceSpan[at * 2] = total ? lengths[i - 1] / total : 0
-        pieceSpan[at * 2 + 1] = total ? lengths[i] / total : 1
-        at++
-      }
-    }
-    if (major) majorCount = at
-  }
-  return { count, majorCount, ends, rank }
+  near = cutPieces(network)
+  far = cutPieces(network, FAR_TOLERANCE)
+  const roads = { near: near.pieces, far: far.pieces }
+  post(
+    { type: 'loaded', roads },
+    Object.values(roads).flatMap((r) => [r.ends.buffer, r.rank.buffer]),
+  )
 }
 
 function sendArrivals(budget: number, fresh: boolean) {
@@ -133,17 +87,10 @@ function sendArrivals(budget: number, fresh: boolean) {
   const minutes = (node: number) =>
     time[node] === UNREACHED ? Infinity : time[node] / TICKS_PER_MINUTE
 
-  const times = new Float32Array(pieceLink.length * 2)
-  for (let i = 0; i < pieceLink.length; i++) {
-    const link = pieceLink[i]
-    const atA = minutes(network.a[link])
-    const atB = minutes(network.b[link])
-    const across = network.time[link] / TICKS_PER_MINUTE
-    // A road lights up from whichever end is reached first, or from both.
-    for (const side of [0, 1]) {
-      const along = pieceSpan[i * 2 + side]
-      times[i * 2 + side] = Math.min(atA + across * along, atB + across * (1 - along), 1e6)
-    }
+  const reached = Float32Array.from({ length: network.nodeCount }, (_, node) => minutes(node))
+  const times = {
+    near: timesAlong(near, network, reached, TICKS_PER_MINUTE),
+    far: timesAlong(far, network, reached, TICKS_PER_MINUTE),
   }
   const places = {
     minutes: Float32Array.from(siteNodes, minutes),
@@ -153,7 +100,8 @@ function sendArrivals(budget: number, fresh: boolean) {
     }),
   }
   post({ type: 'arrivals', fresh, times, places, took: searchTook, labels: labels.count }, [
-    times.buffer,
+    times.near.buffer,
+    times.far.buffer,
     places.minutes.buffer,
     places.pesos.buffer,
   ])
