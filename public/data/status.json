@@ -157,6 +157,85 @@
     "ms": 270,
     "code": 200
    }
+  },
+  "2027-01-01": {
+   "inegi-mapas": {
+    "state": "up",
+    "ms": 581,
+    "code": 200
+   },
+   "inegi-sakbe": {
+    "state": "up",
+    "ms": 78,
+    "code": 200
+   },
+   "smn": {
+    "state": "up",
+    "ms": 679,
+    "code": 200
+   },
+   "sic": {
+    "state": "up",
+    "ms": 454,
+    "code": 200
+   },
+   "sismos": {
+    "state": "up",
+    "ms": 188,
+    "code": 200
+   },
+   "dof": {
+    "state": "up",
+    "ms": 601,
+    "code": 200
+   },
+   "enciclovida": {
+    "state": "up",
+    "ms": 820,
+    "code": 200
+   },
+   "datamexico": {
+    "state": "up",
+    "ms": 497,
+    "code": 200
+   },
+   "sat-69b": {
+    "state": "up",
+    "ms": 497,
+    "code": 200
+   },
+   "banxico": {
+    "state": "up",
+    "ms": 1226,
+    "code": 200
+   },
+   "ecobici": {
+    "state": "up",
+    "ms": 286,
+    "code": 200
+   },
+   "datos-gob": {
+    "state": "up",
+    "ms": 263,
+    "code": 200
+   },
+   "gasolina": {
+    "state": "silent",
+    "ms": 52
+   },
+   "cdmx": {
+    "state": "silent",
+    "ms": 402
+   },
+   "jalisco": {
+    "state": "silent",
+    "ms": 146
+   },
+   "aire": {
+    "state": "up",
+    "ms": 330,
+    "code": 200
+   }
   }
  }
 }
